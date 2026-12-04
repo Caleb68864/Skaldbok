@@ -5,6 +5,7 @@ import { generateFilename } from './generateFilename';
 import { renderNoteToMarkdown, inkNotice } from './renderNote';
 import { docToText } from '../../features/notes/textToDoc';
 import { yamlValue } from './yamlValue';
+import { inkPageToSvg } from './inkSvg';
 
 
 function deduplicateFilename(filename: string, existing: Set<string>): string {
@@ -19,13 +20,32 @@ function deduplicateFilename(filename: string, existing: Set<string>): string {
   return candidate;
 }
 
+function deduplicateInkFilename(filename: string, existing: Set<string>): string {
+  if (!existing.has(filename)) return filename;
+  const base = filename.replace(/\.ink\.svg$/, '');
+  let counter = 2;
+  let candidate = `${base}-${counter}.ink.svg`;
+  while (existing.has(candidate)) {
+    counter++;
+    candidate = `${base}-${counter}.ink.svg`;
+  }
+  return candidate;
+}
+
+export interface SessionBundleOptions {
+  /** Write each handwritten note's and log entry's drawing as an `.ink.svg` file in the
+   *  returned map and embed it with `![[name]]`. Default false: text notice, as before. */
+  inkSidecars?: boolean;
+}
+
 /**
  * Renders a session and its notes into a map of filename → Markdown content.
  *
  * @remarks
  * Produces a session index file plus one file per linked note, ready to write
  * into a zip. Filenames are deduplicated up front so two notes with the same
- * title cannot clobber one another in the archive.
+ * title cannot clobber one another in the archive. When `inkSidecars` is true,
+ * handwritten notes and log entries also receive embedded SVG sidecars.
  *
  * @returns A map keyed by output filename; the session index is included
  * alongside each note file.
@@ -38,15 +58,24 @@ function formatEntryTime(createdAt: string): string {
   return `${hours}:${minutes}`;
 }
 
-function renderSessionLogSection(logEntries: Note[]): string {
+function renderSessionLogSection(logEntries: Note[], inkSidecars: boolean, sidecars: Map<string, string>, usedFilenames: Set<string>, sessionFile: string): string {
   if (logEntries.length === 0) return '';
   const sorted = [...logEntries].sort(
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
   );
+  let inkCount = 0;
   const entryLines = sorted.map(entry => {
     const timestamp = formatEntryTime(entry.createdAt);
     const text = docToText(entry.body);
-    const ink = inkNotice(entry);
+    const svg = inkSidecars ? inkPageToSvg(entry.typeData) : null;
+    let inkFilename: string | undefined;
+    if (svg) {
+      inkCount++;
+      inkFilename = deduplicateInkFilename(`${sessionFile}-log-${inkCount}.ink.svg`, usedFilenames);
+      usedFilenames.add(inkFilename);
+      sidecars.set(inkFilename, svg);
+    }
+    const ink = inkNotice(entry, inkFilename);
     const content = [text, ink].filter((part) => part.trim() !== '').join(' ');
     return `**${timestamp}** — ${content}`;
   });
@@ -56,7 +85,8 @@ function renderSessionLogSection(logEntries: Note[]): string {
 export function renderSessionBundle(
   session: Session,
   linkedNotes: Note[],
-  entityLinks: EntityLink[]
+  entityLinks: EntityLink[],
+  options?: SessionBundleOptions,
 ): Map<string, string> {
   const files = new Map<string, string>();
   const usedFilenames = new Set<string>();
@@ -97,18 +127,26 @@ export function renderSessionBundle(
     ? `## Notes\n\n` + otherNotes.map(n => `- [[${n.title}]]`).join('\n') + '\n'
     : `## Notes\n\nNo notes in this session.\n`;
 
-  const logSection = renderSessionLogSection(logEntries);
+  const logSidecars = new Map<string, string>();
+  const logSection = renderSessionLogSection(logEntries, options?.inkSidecars ?? false, logSidecars, usedFilenames, sessionFilename.replace(/\.md$/, ''));
 
   files.set(sessionFilename, frontMatter + '\n\n' + noteListBody + logSection);
+  for (const [filename, svg] of logSidecars) files.set(filename, svg);
 
   // Render each note
   for (const note of otherNotes) {
     const noteLinks = entityLinks.filter(
       l => l.fromEntityId === note.id || l.toEntityId === note.id
     );
-    const noteMarkdown = renderNoteToMarkdown(note, noteLinks, otherNotes);
     const filename = noteFilenameMap.get(note.id)!;
+    const inkSvg = options?.inkSidecars ? inkPageToSvg(note.typeData) : null;
+    const inkFilename = inkSvg ? deduplicateInkFilename(filename.replace(/\.md$/, '.ink.svg'), usedFilenames) : undefined;
+    const noteMarkdown = renderNoteToMarkdown(note, noteLinks, otherNotes, undefined, inkFilename);
     files.set(filename, noteMarkdown);
+    if (inkSvg && inkFilename) {
+      usedFilenames.add(inkFilename);
+      files.set(inkFilename, inkSvg);
+    }
   }
 
   return files;

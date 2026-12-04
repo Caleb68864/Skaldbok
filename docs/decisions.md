@@ -4322,3 +4322,23 @@ surfaces rather than concentrated in a model.
 
 - `tsc -b` clean; 1483 tests (up from 1373); Playwright suite 14/14 after each
   change, plus the new panel check 11/11.
+
+## 2026-12-04 — Handwriting in the session bundle ZIP
+
+- Symptom: the session bundle printed the text notice for handwritten notes
+  and log entries, while the single-note and all-notes ZIPs drew them.
+- Fix: `renderSessionBundle` in `src/utils/export/renderSession.ts` accepts
+  `inkSidecars`; note drawings use `<noteFile>.ink.svg`, and the N-th
+  handwritten log entry uses `<sessionFile>-log-N.ink.svg`. Failed SVG
+  conversion writes no sidecar and keeps the text notice. The
+  `exportSessionBundle` call in `src/features/export/useExportActions.ts`
+  passes `{ inkSidecars: true }` and carries the SVG strings in the ZIP map.
+  Tests are in `src/utils/export/renderSession.test.ts` and
+  `src/features/export/sessionBundleInk.test.tsx`.
+- Surfaces: the session bundle ZIP now embeds drawings with `![[…]]`; the
+  single-file session Markdown and clipboard copy still print the notice
+  because they have nowhere to put a second file.
+- Watch: sidecars are plain strings in the ZIP map; nobody opened the ZIP in
+  Obsidian. The choice of a sidecar over inline SVG is the owner-reversible
+  decision already recorded in wave 8. Verification was Vitest only: spec 01
+  final 214 files / 2753 tests; spec 02 final 215 files / 2760 tests.

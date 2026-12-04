@@ -283,7 +283,8 @@ export function useExportActions() {
         allEntityLinks.push(...noteLinks);
       }
 
-      const textFilesMap = renderSessionBundle(session, shareableNotes, allEntityLinks);
+      // Bundle exports include drawings beside the Markdown that embeds them.
+      const textFilesMap = renderSessionBundle(session, shareableNotes, allEntityLinks, { inkSidecars: true });
       const filesMap = new Map<string, string | Blob>(textFilesMap);
       const sessionSlug = session.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+$/, '');
 

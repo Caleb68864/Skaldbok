@@ -87,6 +87,26 @@ instead of the `SystemEngine`), and **functionality / storage conventions**
 > done on `work/attachment-per-photo-delete`; see the struck line under
 > Workstream R.
 
+> **Reconciled 2026-12-04 (Luna queue).** The workstream V "Recorded, not fixed"
+> bullets and workstream U "Open items" were closed on 2026-11-16
+> (`ROADMAP-UPDATES-2026-11-16-wave2.md`) but remained open in place. Code confirms
+> `PeekCard` shows a `role="alert"` on a failed read (`src/features/kb/PeekCard.tsx`,
+> `loadError`/`bodyError`), and `NoteReader` reports a corrupt body
+> (`src/features/kb/NoteReader.tsx`, its `JSON.parse` catch). `SessionLog.tsx`'s
+> bare catches are `sessionStorage`/`localStorage` parks with written reasons;
+> `handleInkCommit` toasts before the button's `.catch`. `TravellerBriefingScreen.test.tsx`
+> passed in two complete-suite runs on 2026-12-04 (214 files, 2743 tests). The
+> two stray `'classic-fantasy'` literals now use `DEFAULT_SYSTEM_ID`
+> (`src/systems/defaultSystemId.ts` is the only literal outside comments, import
+> maps and fixtures), and `createAttachment` has a caller (`NoteAttachments.tsx`).
+> Still open and not decision-free, so outside the Luna queue: C3/C4, T1, E5 rest
+> numbers, B1 (device check), and everything under Skaldbok section 8 of the
+> owner's review. Kept as is: `eslint` reports 32 warnings (24
+> `react-refresh/only-export-components`, 8 `react-hooks/exhaustive-deps`); these
+> require structural or behavioural changes, not mechanical fixes. Session
+> bundle handwritten notes and log entries now get `.ink.svg` sidecars in the
+> ZIP; the single-file Markdown and clipboard still show the text notice.
+
 Status values: **OPEN** · **DONE** (record the commit) · **BLOCKED** (needs a
 product decision) · **WONTFIX** (record why).
 

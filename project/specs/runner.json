@@ -1,0 +1,10 @@
+{
+  "test_command": [
+    "/home/caleb/Projects/Skaldbok-luna/node_modules/.bin/vitest",
+    "run"
+  ],
+  "test_env": {
+    "CI": "1"
+  },
+  "integration_paths": "`src/utils/export/renderSession.ts`, `src/utils/export/renderSession.test.ts`, `src/features/export/useExportActions.ts`, and `src/features/export/sessionBundleInk.test.tsx`"
+}
