@@ -6,5 +6,5 @@
   "test_env": {
     "CI": "1"
   },
-  "integration_paths": "`src/utils/export/renderSession.ts`, `src/utils/export/renderSession.test.ts`, `src/features/export/useExportActions.ts`, and `src/features/export/sessionBundleInk.test.tsx`"
+  "integration_paths": "`src/features/recap/`, `src/config/defaults/recapDefaults.ts`, `src/features/campaign/EndSessionModal.tsx`, `src/features/campaign/EndSessionModal.test.tsx`, and `src/screens/SessionScreen.tsx`"
 }

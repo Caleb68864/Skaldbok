@@ -3,11 +3,13 @@ export interface EndSessionModalProps {
   sessionTitle: string;
   hasActiveEncounter?: boolean;
   busy?: boolean;
+  onViewRecap?: () => void;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export function EndSessionModal({ sessionTitle, hasActiveEncounter, busy = false, onConfirm, onCancel }: EndSessionModalProps) {
+/** Confirms ending a session and optionally lets its owner preview the recap. */
+export function EndSessionModal({ sessionTitle, hasActiveEncounter, busy = false, onViewRecap, onConfirm, onCancel }: EndSessionModalProps) {
 
   const dialogRef = useModalBehaviour<HTMLDivElement>(busy ? undefined : onCancel);
 
@@ -32,6 +34,16 @@ export function EndSessionModal({ sessionTitle, hasActiveEncounter, busy = false
           <p className="text-[var(--color-warning)] text-sm mb-4">
             An active encounter will be ended automatically.
           </p>
+        )}
+        {onViewRecap && (
+          <button
+            type="button"
+            onClick={onViewRecap}
+            disabled={busy}
+            className="w-full min-h-11 bg-[var(--color-surface-raised)] text-[var(--color-text)] border border-[var(--color-border)] rounded-lg text-base cursor-pointer disabled:opacity-60 mb-3"
+          >
+            Preview recap
+          </button>
         )}
         <div className="flex gap-3">
           <button

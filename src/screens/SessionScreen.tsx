@@ -5,6 +5,8 @@ import { NoCampaignPrompt } from '../components/shell/NoCampaignPrompt';
 import { useCampaignContext } from '../features/campaign/CampaignContext';
 import { useSystemEngineFor } from '../features/systems/engine';
 import { EndSessionModal } from '../features/campaign/EndSessionModal';
+import { RecapSheet } from '../features/recap/RecapSheet';
+import { RecapLauncher } from '../features/recap/RecapLauncher';
 import { useExportActions } from '../features/export/useExportActions';
 import { useToast } from '../context/ToastContext';
 import { flushAll } from '../features/persistence/autosaveFlush';
@@ -237,6 +239,11 @@ function NoActiveSessionContent() {
             No sessions yet.
           </p>
         )}
+        {pastSessions.length > 0 && (
+          <div className="mb-2">
+            <RecapLauncher sessionId={pastSessions[0].id} label="Previously on…" className={actionBtnClass} />
+          </div>
+        )}
         <button onClick={() => startSession()} className={primaryBtnClass}>
           Start Session
         </button>
@@ -304,6 +311,7 @@ function ActiveSessionContent() {
   const { showToast } = useToast();
 
   const [showEndConfirm, setShowEndConfirm] = useState(false);
+  const [showRecap, setShowRecap] = useState(false);
   const [endingSession, setEndingSession] = useState(false);
   const [elapsed, setElapsed] = useState('');
   const [viewingEncounterId, setViewingEncounterId] = useState<string | null>(null);
@@ -778,9 +786,11 @@ function ActiveSessionContent() {
           hasActiveEncounter={!!activeEncounter}
           busy={endingSession}
           onConfirm={confirmEndSession}
+          onViewRecap={() => setShowRecap(true)}
           onCancel={() => setShowEndConfirm(false)}
         />
       )}
+      {showRecap && <RecapSheet sessionId={activeSession.id} onClose={() => setShowRecap(false)} />}
 
       <SkillCheckEditDrawer
         open={!!skillCheckNote}

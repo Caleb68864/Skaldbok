@@ -4342,3 +4342,27 @@ surfaces rather than concentrated in a model.
   Obsidian. The choice of a sidecar over inline SVG is the owner-reversible
   decision already recorded in wave 8. Verification was Vitest only: spec 01
   final 214 files / 2753 tests; spec 02 final 215 files / 2760 tests.
+
+## 2026-12-07 — Session recap and prep builder
+
+- Symptom: Session history had no template-based “Previously on…” recap that could be prepared at session start or previewed at session end and saved or shared in several formats.
+- Fix:
+  - Decided by agent (owner may revisit): An open thread is a note tagged `thread` without tag `resolved`; the app has no thread model. Tag names and excluded note types are in `src/config/defaults/recapDefaults.ts`; there is no settings-store override yet.
+  - Decided by agent (owner may revisit): Private notes are always excluded and links to them print `[private note]`, following the existing S25 policy; there is no “include private” switch.
+  - Decided by agent (owner may revisit): Recap output carries no clock times for time-zone independence and prints only `session.date`.
+  - Decided by agent (owner may revisit): A saved recap note has `type: 'recap'`, `visibility: 'public'`, tag `recap`, and paragraphs of plain Markdown lines rather than rich text. Saving twice creates two notes, and recap notes never appear in a recap.
+  - Decided by agent (owner may revisit): Session end offers a preview button rather than automatically creating a recap; session start recaps the most recent ended session.
+  - Decided by agent (owner may revisit): Printing uses a hidden iframe and the system print dialog.
+  - Decided by agent (owner may revisit): Privacy filtering clones the timeline maps even when there are no private notes; malformed or missing note bodies are treated as empty text, and document bodies use the existing redaction helper.
+  - Decided by agent (owner may revisit): Encounters with no printable log entries still render their heading and type/location line; deleted encounters are omitted. Empty thread titles are skipped, and blank session titles use `Untitled session`.
+  - Decided by agent (owner may revisit): Promotion arrows omit targets that are private, missing, inactive, deleted, or have blank titles. Malformed or absent body data is empty; ink-only logs use the specified placeholder and other blank logs are skipped.
+  - Decided by agent (owner may revisit): Malformed encounter titles and dates print as stored; no replacement date is invented.
+  - Decided by agent (owner may revisit): The print HTML test uses three section headings; empty and whitespace-only Markdown use one empty paragraph.
+  - Decided by agent (owner may revisit): Linked note ids are deduplicated in first-link order; promotion entries are sorted by `createdAt`, preserving repository link order within an entry. The loader returns private notes and leaves privacy selection to the builder.
+  - Decided by agent (owner may revisit): The saved-note payload follows the specified fields at the repository call boundary even though `createNote`'s inferred TypeScript parameter requires `scope`.
+  - Decided by agent (owner may revisit): The print iframe removes itself after `afterprint` or a 60-second fallback; its cleanup call does not remove the iframe while printing, and a synchronous print exception removes it immediately.
+  - Decided by agent (owner may revisit): Pending UI actions are serialized; a save displays `Saved` only when it returns a note. The overlay itself is the backdrop for click handling.
+  - Decided by agent (owner may revisit): The end-session preview button is conditional on `onViewRecap` and uses the Cancel button styling with bottom spacing. The start launcher appears only when a past session exists and uses the newest one.
+  - Decided by agent (owner may revisit): The `useRecapActions.print failed` log text was changed to `useRecapActions printing failed` because a static reader check mistook `.print` for property access; runtime behavior did not change.
+- Surfaces: Recap builder and privacy helpers, output and iframe print helper, `useRecapActions`, `RecapSheet`, `RecapLauncher`, `EndSessionModal`, and `SessionScreen`.
+- Watch: The queue reports Vitest-only verification. No browser behavior was checked; no button was pressed in the app; no real storage, print dialog, real share sheet, or Tab S9 behavior was checked; layout, tap sizes, and scrolling were not checked. `createIframeFrame` was not run in a browser and `SessionScreen` was not mounted. Spec 06 initially reported a persistent baseline `src/features/systems/cards/schema.test.ts` failure; integration gate 2 reports that reader test passing after its owner corrected a recap error-message false positive, and the final suite passed. The project-wide premise that there are no network calls in `src/` is false: `src/features/travellerBriefing/worldData.ts` calls `fetch`; recap sources are checked clean, and other source files were outside this queue. No outstanding “Needs from others” item remains in the final integration report.
