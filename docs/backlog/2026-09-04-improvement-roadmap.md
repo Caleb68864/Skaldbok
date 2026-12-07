@@ -107,6 +107,16 @@ instead of the `SystemEngine`), and **functionality / storage conventions**
 > bundle handwritten notes and log entries now get `.ink.svg` sidecars in the
 > ZIP; the single-file Markdown and clipboard still show the text notice.
 
+> **Reconciled 2026-12-07 (session recap and prep builder).** Branch
+> `luna/2026-12-07-recap` adds a template-based “Previously on…” recap at
+> session start and a preview at session end, with save as note, export
+> Markdown, copy, and print actions. The final suite run during spec 10 passed
+> 223 test files and 2,850 tests. Proving tests: `buildRecap.test.ts` (golden),
+> `recapPrivacy.test.ts`, `recapThreads.test.ts`, `recapOutput.test.ts`,
+> `loadRecapSessionData.test.ts`, `useRecapActions.test.tsx`,
+> `RecapSheet.test.tsx`, and `EndSessionModal.test.tsx`. Verification was
+> Vitest only; nobody pressed a button, printed, or tried it on the Tab S9.
+
 Status values: **OPEN** · **DONE** (record the commit) · **BLOCKED** (needs a
 product decision) · **WONTFIX** (record why).
 
