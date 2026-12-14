@@ -67,12 +67,13 @@ export function buildRecap(sessionData: RecapSessionData, config: RecapDefaults 
   const story = logs.filter((note) => !data.timelineData.noteEncounterMap[note.id]).map(entryBullet).filter(Boolean);
   const encounters = data.encounters.filter((encounter) => encounter.deletedAt === undefined)
     .slice().sort((a, b) => encounterOrder(a).localeCompare(encounterOrder(b)) || a.id.localeCompare(b.id));
-  const encounterBlocks = encounters.filter((encounter) => typeof encounter.title === 'string' && encounter.title.trim()).map((encounter) => {
+  const encounterBlocks = encounters.map((encounter) => {
+    const encounterTitle = typeof encounter.title === 'string' && encounter.title.trim() ? encounter.title : 'Encounter';
     const location = typeof encounter.location === 'string' ? encounter.location.trim() : '';
     const line = `_${encounter.type}${location ? ` · ${location}` : ''}_`;
     const bullets = logs.filter((note) => data.timelineData.noteEncounterMap[note.id] === encounter.id)
       .sort(compareCreated).map(entryBullet).filter(Boolean);
-    return [`### ${encounter.title}`, line, ...bullets].join('\n');
+    return [`### ${encounterTitle}`, line, ...bullets].join('\n');
   });
 
   const uniqueNotes = new Map<string, Note>();
@@ -102,7 +103,7 @@ export function buildRecap(sessionData: RecapSessionData, config: RecapDefaults 
     title: `Recap: ${title}`,
     markdown,
     counts: {
-      logEntries: story.length + logs.filter((note) => Boolean(data.timelineData.noteEncounterMap[note.id])).map(entryBullet).filter(Boolean).length,
+      logEntries: story.length + encounterBlocks.reduce((count, block) => count + block.split('\n').filter((line) => line.startsWith('- ')).length, 0),
       encounters: encounterBlocks.length,
       notes: noteBullets.length,
       openThreads: threads.length,

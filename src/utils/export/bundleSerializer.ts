@@ -7,6 +7,8 @@ import {
   privateNoteIdsIn,
   privateResidueIn,
   PrivacyLeakError,
+  getExtraPrivateNotes,
+  getExtraShareableNotes,
 } from './privacyFilter';
 
 /** Metadata and policy for a serialized bundle envelope. */
@@ -64,7 +66,10 @@ export async function serializeBundle(
   const privateNoteIds = options.includePrivate
     ? new Set<string>()
     : privateNoteIdsIn(contents);
-  const permitted = applyPrivacyFilter(contents, options.includePrivate);
+  const extraPrivateNotes = options.includePrivate ? [] : getExtraPrivateNotes(contents);
+  const extraShareableNotes = options.includePrivate ? [] : getExtraShareableNotes(contents);
+  for (const note of extraPrivateNotes) privateNoteIds.add(note.id);
+  const permitted = applyPrivacyFilter(contents, options.includePrivate, extraPrivateNotes, extraShareableNotes);
 
   // Step 1: Convert attachment and portrait Blobs to base64
   const processedContents = await convertPortraitsToBase64(await convertAttachmentsToBase64(permitted));

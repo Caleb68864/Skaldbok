@@ -46,6 +46,10 @@ export async function loadRecapSessionData(
     }
   }
 
-  const campaignNotes = await noteRepository.getNotesByCampaign(campaignId);
+  const loadedCampaignNotes = await noteRepository.getNotesByCampaign(campaignId, { includeDeleted: true });
+  const hasDeletedPublicNote = loadedCampaignNotes.some((note) => note.deletedAt !== undefined && note.visibility !== 'private');
+  const campaignNotes = hasDeletedPublicNote
+    ? loadedCampaignNotes.filter((note) => note.deletedAt === undefined || note.visibility === 'private')
+    : loadedCampaignNotes;
   return { session, encounters, timelineData, linkedNotes, promotions, campaignNotes };
 }
