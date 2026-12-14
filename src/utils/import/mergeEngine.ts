@@ -6,6 +6,7 @@ import { getCampaignById } from '../../storage/repositories/campaignRepository';
 import { getPartyByCampaign, getPartyById, getPartyMembers } from '../../storage/repositories/partyRepository';
 import { importablePortraitUri } from './portraitUri';
 import { BUNDLE_PROCESSING_ORDER, BUNDLE_TABLE_BY_KEY } from '../../types/bundleTables';
+import { BUNDLED_SYSTEMS } from '../../systems/registry';
 
 /**
  * Options controlling how a bundle is merged into local IndexedDB.
@@ -280,6 +281,15 @@ async function mergeEntity(
   const id = entity.id as string;
   if (!id) {
     report.errors.push({ entityType, entityId: 'no-id', message: 'Entity missing id field' });
+    return;
+  }
+
+  // Bundled rulesets are shipped as trusted app data. Importing another copy
+  // could replace the rules used by existing characters, so leave their rows
+  // entirely to the bundled-system version gate.
+  if (entityType === 'systems' && BUNDLED_SYSTEMS.some((system) => system.id === id)) {
+    report.skipped++;
+    console.info(`[merge] skip ${entityType} ${id}`);
     return;
   }
 

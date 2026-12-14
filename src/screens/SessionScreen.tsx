@@ -407,6 +407,8 @@ function ActiveSessionContent() {
       }
       await endSession();
       setShowEndConfirm(false);
+    } catch {
+      showToast('Could not end the session', 'error');
     } finally {
       setEndingSession(false);
     }
@@ -470,7 +472,15 @@ function ActiveSessionContent() {
         .map((member) => member.linkedCharacterId)
         .filter((id): id is string => Boolean(id));
       if (includePartyInEncounter && partyCharacterIds.length > 0) {
-        await addPartyCharactersToEncounter(newEnc.id, partyCharacterIds);
+        try {
+          await addPartyCharactersToEncounter(newEnc.id, partyCharacterIds);
+        } catch {
+          showToast('Could not add the party to the encounter', 'error');
+          setShowStartEncounter(false);
+          resetStartEncounterForm();
+          refreshEncounters();
+          return;
+        }
       }
 
       if (prior && prior.id !== newEnc.id) {
@@ -481,6 +491,8 @@ function ActiveSessionContent() {
       resetStartEncounterForm();
       refreshEncounters();
       bumpTimeline();
+    } catch {
+      showToast('Could not start the encounter', 'error');
     } finally {
       setSubmittingEncounter(false);
     }

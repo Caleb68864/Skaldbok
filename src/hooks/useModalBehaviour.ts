@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+const openDialogs: object[] = [];
+
 /** Selector for the elements a user can Tab to. */
 const FOCUSABLE = [
   'a[href]',
@@ -51,6 +53,9 @@ export function useModalBehaviour<T extends HTMLElement = HTMLDivElement>(
     const node = ref.current;
     if (!node) return;
 
+    const stackEntry = {};
+    openDialogs.push(stackEntry);
+
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
     // Move focus inside. The dialog itself is the fallback target, so focus
@@ -66,6 +71,7 @@ export function useModalBehaviour<T extends HTMLElement = HTMLDivElement>(
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (openDialogs[openDialogs.length - 1] !== stackEntry) return;
       if (event.key === 'Escape') {
         if (!onCloseRef.current) return;
         event.stopPropagation();
@@ -94,6 +100,8 @@ export function useModalBehaviour<T extends HTMLElement = HTMLDivElement>(
     document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('keydown', handleKeyDown, true);
+      const stackIndex = openDialogs.lastIndexOf(stackEntry);
+      if (stackIndex !== -1) openDialogs.splice(stackIndex, 1);
       // Restore focus to the opener, if it is still in the document.
       if (previouslyFocused && document.contains(previouslyFocused)) {
         previouslyFocused.focus();

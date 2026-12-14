@@ -15,6 +15,7 @@ import { useInventoryContainerKinds } from '../../hooks/useConfigurableDefaults'
 import type { InventoryContainerKindConfig } from '../../config/defaults/inventoryContainerKinds';
 import * as characterRepository from '../../storage/repositories/characterRepository';
 import * as inventoryContainerRepository from '../../storage/repositories/inventoryContainerRepository';
+import { decomposeAmount } from '../../utils/currency';
 
 import { useSystemEngineFor } from '../systems/engine';
 import type { CurrencyDenomination } from '../systems/engine/types';
@@ -75,31 +76,15 @@ function normalizeWealth(denoms: CurrencyDenomination[], amounts: Wealth): Wealt
  * Settles negative denominations by breaking down higher ones.
  *
  * @remarks
- * Denominations are ordered highest-value first. A shortfall borrows one unit
- * of the nearest higher denomination that still has stock, converting through
- * the `value` fields so "1 gold → 9 silver + 10 copper" falls out of the data.
- * Returns `null` when the carrier simply does not hold enough, so callers can
- * refuse the whole operation instead of writing a negative purse.
+ * The remaining total is decomposed through the shared currency helper, so
+ * lower denominations can fund a spend in a higher denomination. Returns
+ * `null` when the carrier simply does not hold enough.
  */
-function makeChange(denoms: CurrencyDenomination[], amounts: Wealth): Wealth | null {
-  const next = { ...amounts };
-  for (let i = denoms.length - 1; i >= 1; i--) {
-    while (next[denoms[i].id] < 0) {
-      let donor = -1;
-      for (let j = i - 1; j >= 0; j--) {
-        if (next[denoms[j].id] > 0) { donor = j; break; }
-      }
-      if (donor < 0) break;
-      next[denoms[donor].id] -= 1;
-      // Intermediate denominations keep the change from breaking the donor.
-      for (let k = donor + 1; k < i; k++) {
-        next[denoms[k].id] += denoms[k - 1].value / denoms[k].value - 1;
-      }
-      next[denoms[i].id] += denoms[i - 1].value / denoms[i].value;
-    }
-  }
-  if (denoms.some(d => next[d.id] < 0)) return null;
-  return next;
+/** Rebuilds a purse from its total value so any denomination can fund a spend. */
+export function makeChange(denoms: CurrencyDenomination[], amounts: Wealth): Wealth | null {
+  const total = totalInSmallest(denoms, amounts);
+  if (total < 0) return null;
+  return decomposeAmount(denoms, total);
 }
 
 /**
@@ -422,7 +407,8 @@ export function PartyInventoryTab() {
     // Deduct from source (preferring like denominations, borrowing as needed).
     const fromNext = normalizeWealth(denominations, from.wealth);
     for (const d of denominations) fromNext[d.id] -= amounts[d.id] ?? 0;
-    const settled = makeChange(denominations, fromNext);
+    const remaining = totalInSmallest(denominations, fromNext);
+    const settled = remaining < 0 ? null : decomposeAmount(denominations, remaining);
     if (!settled) {
       showToast('Not enough coin to move');
       return;
@@ -447,22 +433,28 @@ export function PartyInventoryTab() {
     capacity: number | null;
   }) {
     if (!activeCampaign) return;
-    if (data.id) {
-      const existing = containers.find(c => c.id === data.id);
-      if (!existing) return;
-      await inventoryContainerRepository.save({
-        ...existing,
-        name: data.name,
-        kind: data.kind,
-        capacity: data.capacity,
-      });
-    } else {
-      await inventoryContainerRepository.create({
-        campaignId: activeCampaign.id,
-        name: data.name,
-        kind: data.kind,
-        capacity: data.capacity,
-      });
+    try {
+      if (data.id) {
+        const existing = containers.find(c => c.id === data.id);
+        if (!existing) return;
+        await inventoryContainerRepository.save({
+          ...existing,
+          name: data.name,
+          kind: data.kind,
+          capacity: data.capacity,
+        });
+      } else {
+        await inventoryContainerRepository.create({
+          campaignId: activeCampaign.id,
+          name: data.name,
+          kind: data.kind,
+          capacity: data.capacity,
+        });
+      }
+    } catch (e) {
+      console.error('PartyInventoryTab.handleContainerSave failed:', e);
+      showToast('Could not save the container', 'error');
+      return;
     }
     setContainerEditorOpen(false);
     setEditingContainer(null);
@@ -470,7 +462,13 @@ export function PartyInventoryTab() {
   }
 
   async function handleContainerDelete(id: string) {
-    await inventoryContainerRepository.softDelete(id);
+    try {
+      await inventoryContainerRepository.softDelete(id);
+    } catch (e) {
+      console.error('PartyInventoryTab.handleContainerDelete failed:', e);
+      showToast('Could not delete the container', 'error');
+      return;
+    }
     reload();
   }
 
