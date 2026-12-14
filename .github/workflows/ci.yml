@@ -9,10 +9,11 @@ on:
     branches: ['**']
   pull_request:
 
-# A new push to the same branch supersedes the run in flight.
+# Only superseded PR runs are cancelled. A run for a push to the default branch gets its own
+# group (the run id), so a quick second merge can never cancel the first merge's verdict.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
