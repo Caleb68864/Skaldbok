@@ -2840,3 +2840,8 @@ a test that fails against the code before it, or says plainly why it cannot.
   `src/features/travellerBriefing/TravellerBriefingScreen.test.tsx`.
 - **`envelope.system` unread for validation** — OPEN, see the `R` list above.
 
+
+
+## CI failure audit 2026-12-14
+
+Runs since 2026-11-02 (`CI`): 3 failures on the roadmap branch (11-02, one vitest file, fixed in the PR) and a 11-09 `wip:` push with no jobs started (platform blip). No cancelled runs. Workflow fix (PR `ci/concurrency-2026-12-14`): `concurrency` now cancels only superseded pull-request runs; a push to the default branch gets its own group (run id) and is never cancelled. 
