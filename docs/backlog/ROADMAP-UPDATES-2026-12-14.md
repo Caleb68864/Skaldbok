@@ -91,3 +91,16 @@ The Luna runner was killed (exit 144) when the usage window closed. Specs 01-04 
 and was in its repair pass; 06, 07, 08 were mid-run; 09-12 never started. Files for 05-08 in the
 worktree may be half-written: re-running the same command re-runs every spec without a `.done`
 state, which is safe. Resume command is unchanged (see above).
+
+### Checkpoint update (owner paused Codex, 2026-12-14 ~12:15 CST) — supersedes the resume steps above
+
+- Resume needs Codex: owner paused it on 2026-12-14. Do not start `run_specs.py` until told.
+- Branch `work/agent-1214`, pushed. WIP commits: `114667a` = specs 01-04 (runner-verified, audit NOT run);
+  `8812e06` = specs 05-08 edits (mid-run, unaudited; 05 had an "incomplete" report, 06-08 unfinished).
+  09-12 not started. No PR opened; do not merge unaudited code.
+- Worktree state at this commit: `tsc -b` clean; full suite 2888 passed, 1 failed of 2889:
+  `src/utils/export/bundleParity.test.ts` "campaign export completeness > restores every table on a round
+  trip" (likely spec 05's `mergeEngine.ts` skipping bundled `systems` rows; a parity test should be
+  adjusted by the spec, not weakened). Baseline on `main`: 2850 green.
+- To resume (after the owner re-enables Codex): re-run the queue, then `--audit 5`, fix the parity test
+  via spec 05, full suite, PR, merge on green CI.
