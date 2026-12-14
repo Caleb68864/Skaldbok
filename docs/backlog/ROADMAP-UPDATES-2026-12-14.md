@@ -83,3 +83,11 @@ screen, a design change worth a person's look.
   (finishes the rest; done specs are kept), then the same with `--audit 5`, then
   `node_modules/.bin/tsc -b && CI=1 node_modules/.bin/vitest run` (expect 2850 + new tests), commit, PR, merge on green CI.
   Never touch the `Production` branch. W2 stays OPEN (design change).
+
+### Checkpoint update (12:05 CST)
+
+The Luna runner was killed (exit 144) when the usage window closed. Specs 01-04 are done
+(`project/specs-1214/state/*.done`, local only). 05 had passing tests but an "incomplete" report
+and was in its repair pass; 06, 07, 08 were mid-run; 09-12 never started. Files for 05-08 in the
+worktree may be half-written: re-running the same command re-runs every spec without a `.done`
+state, which is safe. Resume command is unchanged (see above).
