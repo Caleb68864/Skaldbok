@@ -219,11 +219,20 @@ function validateContentsEntities(
 
   // Helper to validate an array of entities against a schema
   function validateArray<T>(
-    items: T[] | undefined,
+    items: unknown,
     entityType: string,
     schema: { safeParse: (input: unknown) => { success: boolean; error?: { issues: Array<{ path: Array<string | number>; message: string }> } } }
   ): T[] | undefined {
-    if (!items) return undefined;
+    if (items === undefined) return undefined;
+    if (!Array.isArray(items)) {
+      warnings.push({
+        entityType,
+        entityIndex: 0,
+        path: '',
+        message: `Expected an array, got ${items === null ? 'object' : typeof items}. Ignored.`,
+      });
+      return undefined;
+    }
     return items.filter((item, index) => {
       const result = schema.safeParse(item);
       if (!result.success) {
@@ -288,21 +297,31 @@ function validateContentsEntities(
   // path, so a corrupt character must never enter IndexedDB unchecked; migrating
   // first also means an older-schema-version bundled record lands already upgraded
   // rather than relying on the lazy read-path upgrade.
-  if (contents.characters) {
-    const kept: CharacterRecord[] = [];
-    contents.characters.forEach((char, index) => {
-      try {
-        kept.push(migrateCharacter(char));
-      } catch (err) {
-        warnings.push({
-          entityType: 'characters',
-          entityIndex: index,
-          path: '',
-          message: err instanceof Error ? err.message : 'Character validation failed',
-        });
-      }
-    });
-    validated.characters = kept;
+  if (contents.characters !== undefined) {
+    if (!Array.isArray(contents.characters)) {
+      warnings.push({
+        entityType: 'characters',
+        entityIndex: 0,
+        path: '',
+        message: `Expected an array, got ${contents.characters === null ? 'object' : typeof contents.characters}. Ignored.`,
+      });
+      validated.characters = undefined;
+    } else {
+      const kept: CharacterRecord[] = [];
+      contents.characters.forEach((char, index) => {
+        try {
+          kept.push(migrateCharacter(char));
+        } catch (err) {
+          warnings.push({
+            entityType: 'characters',
+            entityIndex: index,
+            path: '',
+            message: err instanceof Error ? err.message : 'Character validation failed',
+          });
+        }
+      });
+      validated.characters = kept;
+    }
   }
 
   // attachments — not schema-checked here (this comment used to say they were
