@@ -69,3 +69,17 @@ Each item has a file, a failing scenario, a fix and a test that fails on the old
 Specs 01-12 cover D1-D5 and W1, W3, W4, W5, W6, W7, W8, W9. W2 (reopen leaves the
 session screen stale) is kept OPEN: the fix moves the Resume prompt into the session
 screen, a design change worth a person's look.
+
+## CHECKPOINT (2026-12-14, ~12:00 CST) — resume from here
+
+- PRs: none opened yet. Baseline on `main` `c38494c`: 2850 tests / 223 files green.
+- Worktree `/home/caleb/Projects/Skaldbok-wt-1214`, branch `work/agent-1214` (pushed: review notes
+  and the spec queue; Luna's code changes are UNCOMMITTED in that worktree).
+- Queue `project/specs-1214/` (specs 01-12), state at checkpoint:
+  01 D1 done, 02 D2 done, 03 D3 done, 04 D4 done (Luna done; NOT yet audited);
+  05 D5, 06 W1, 07 W3+W6, 08 W6+W8 running or written, not yet accepted;
+  09 W7, 10 W5, 11 W4, 12 W9 not started. No `--audit` pass has run yet.
+- To resume: `cd /home/caleb/Projects/Skaldbok-wt-1214 && python3 /home/caleb/Projects/codex-luna/run_specs.py --repo . --specs project/specs-1214 --jobs 4`
+  (finishes the rest; done specs are kept), then the same with `--audit 5`, then
+  `node_modules/.bin/tsc -b && CI=1 node_modules/.bin/vitest run` (expect 2850 + new tests), commit, PR, merge on green CI.
+  Never touch the `Production` branch. W2 stays OPEN (design change).
