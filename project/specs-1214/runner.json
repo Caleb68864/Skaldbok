@@ -1,0 +1,10 @@
+{
+  "test_command": [
+    "/home/caleb/Projects/Skaldbok-wt-1214/node_modules/.bin/vitest",
+    "run"
+  ],
+  "test_env": {
+    "CI": "1"
+  },
+  "integration_paths": "the files named in the failing specs"
+}

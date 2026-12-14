@@ -38,3 +38,34 @@ Each item has a file, a failing scenario, a fix and a test that fails on the old
   pay 1 gold. Fix: use `remakeCurrency`/`decomposeAmount`.
 - **W9. Create Campaign Name and Description labels not linked to inputs** — OPEN.
   `CampaignCreateModal.tsx:66-77, 98-107`. Fix: `htmlFor`/`id`. Test: `getByLabelText`.
+
+## Data layer
+
+- **D1. Session and character JSON bundles leak a private note's id and title** — OPEN.
+  `utils/export/bundleSerializer.ts:64-67`, `privacyFilter.ts:84,120-126`. Redaction
+  targets come only from `contents.notes`; a private note outside the session (or not
+  linked to the character) is absent, so a public note's wiki link keeps its `id` and
+  `label`. Markdown exports already check all campaign notes
+  (`redactNotesForShare`). Fix: pass every private campaign note (id, title) to
+  `applyPrivacyFilter` and the leftover-id check. Test in `privacyBoundary.test.ts`.
+- **D2. Links to a soft-deleted private note are not redacted in the recap** — OPEN.
+  `features/recap/loadRecapSessionData.ts:49` uses `getNotesByCampaign` (drops deleted
+  rows); `recapPrivacy.ts:28-33`. Fix: include deleted rows when building private targets.
+- **D3. Log entries in an untitled encounter vanish from the recap but are counted** — OPEN.
+  `features/recap/buildRecap.ts:67,70,105`; v6 migration wrote `title ?? 'Combat'`
+  (`storage/db/client.ts:202`), and imports may carry `title: ''`. Fix: fallback heading;
+  count the bullets written.
+- **D4. A non-array group in a bundle's `contents` crashes the parser** — OPEN.
+  `utils/import/bundleParser.ts:226-227,292-293`. `{"notes":{}}` throws a TypeError and
+  the toast says the file could not be read. Fix: warn and skip, as
+  `referenceBundleParser.ts:92-99` does.
+- **D5. An imported bundle can override a built-in ruleset** — OPEN.
+  `utils/import/mergeEngine.ts:377,394-399`; `useSystemDefinition.ts:69`. A bundle row
+  for `classic-fantasy` with version 9999 replaces the shipped rules. Fix: skip and
+  report `systems` rows whose id is in `BUNDLED_SYSTEMS`.
+
+## Queue (Luna, `project/specs-1214/`)
+
+Specs 01-12 cover D1-D5 and W1, W3, W4, W5, W6, W7, W8, W9. W2 (reopen leaves the
+session screen stale) is kept OPEN: the fix moves the Resume prompt into the session
+screen, a design change worth a person's look.
