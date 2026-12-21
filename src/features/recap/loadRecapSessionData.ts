@@ -46,6 +46,9 @@ export async function loadRecapSessionData(
     }
   }
 
-  const campaignNotes = await noteRepository.getNotesByCampaign(campaignId);
+  const loadedCampaignNotes = await noteRepository.getNotesByCampaign(campaignId, { includeDeleted: true });
+  // Deleted private notes stay in the list only so recapPrivacy can use them as
+  // redaction targets (it drops every private note from recap content).
+  const campaignNotes = loadedCampaignNotes.filter((note) => note.deletedAt === undefined || note.visibility === 'private');
   return { session, encounters, timelineData, linkedNotes, promotions, campaignNotes };
 }

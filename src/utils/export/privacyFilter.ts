@@ -12,6 +12,48 @@ import { privateLinkTargets, redactPrivateLinks } from './redactPrivateLinks';
  */
 const NOTE_ENTITY_TYPE = 'note';
 
+const extraPrivateNotes = new WeakMap<object, ReadonlyArray<{ id: string; title?: string }>>();
+const extraShareableNotes = new WeakMap<object, ReadonlyArray<{ title?: string }>>();
+
+/**
+ * Carries campaign privacy targets alongside collected partial bundle contents.
+ *
+ * @remarks The metadata stays outside enumerable bundle data, so it can guide
+ * link redaction without adding campaign notes to the exported contents.
+ */
+export function setExtraPrivateNotes(
+  contents: BundleContents,
+  notes: ReadonlyArray<{ id: string; title?: string }>,
+  shareableNotes: ReadonlyArray<{ title?: string }> = [],
+): void {
+  extraPrivateNotes.set(contents, notes);
+  extraShareableNotes.set(contents, shareableNotes);
+}
+
+/**
+ * Reads campaign privacy targets attached by a scope collector.
+ *
+ * @param contents - The collected bundle contents.
+ * @returns Extra private notes outside the partial bundle, if any.
+ */
+export function getExtraPrivateNotes(
+  contents: BundleContents,
+): ReadonlyArray<{ id: string; title?: string }> {
+  return extraPrivateNotes.get(contents) ?? [];
+}
+
+/**
+ * Reads campaign public notes used to disambiguate duplicate private titles.
+ *
+ * @param contents - The collected bundle contents.
+ * @returns Shareable campaign note titles outside the partial bundle.
+ */
+export function getExtraShareableNotes(
+  contents: BundleContents,
+): ReadonlyArray<{ title?: string }> {
+  return extraShareableNotes.get(contents) ?? [];
+}
+
 /**
  * Every private note id in a set of bundle contents.
  *
@@ -72,17 +114,22 @@ export function privateNoteIdsIn(contents: BundleContents): Set<string> {
  *
  * @param contents - The collected bundle contents to filter.
  * @param includePrivate - If `true`, all notes are retained regardless of visibility.
+ * @param extraPrivateNotes - Private campaign notes outside this partial bundle.
+ * @param extraShareableNotes - Public campaign titles used to avoid title collisions.
  * @returns A new `BundleContents` with private notes and everything carrying them removed.
  */
 export function applyPrivacyFilter(
   contents: BundleContents,
   includePrivate: boolean,
+  extraPrivateNotes: ReadonlyArray<{ id: string; title?: string }> = [],
+  extraShareableNotes: ReadonlyArray<{ title?: string }> = [],
 ): BundleContents {
   if (includePrivate) return contents;
 
+  const privateNotesInBundle = (contents.notes ?? []).filter((note) => note.visibility === 'private');
   const excluded = new Map<string, string | null>();
-  for (const id of privateNoteIdsIn(contents)) excluded.set(id, NOTE_ENTITY_TYPE);
-  if (excluded.size === 0) return contents;
+  for (const note of privateNotesInBundle) excluded.set(note.id, NOTE_ENTITY_TYPE);
+  if (excluded.size === 0 && extraPrivateNotes.length === 0) return contents;
 
   const collections = bundleCollections(contents);
 
@@ -117,12 +164,10 @@ export function applyPrivacyFilter(
   // S25: a kept note whose body links a private note. Without this the
   // residue check found the private id in that body and blocked the whole
   // export. See `redactPrivateLinks` for the decision.
-  const allNotes = (contents.notes ?? []) as Array<{ id: string; title?: string; body?: unknown }>;
   const keptNotes = (result.notes ?? []) as Array<{ id: string; title?: string; body?: unknown }>;
-  const privateIds = privateNoteIdsIn(contents);
   const targets = privateLinkTargets(
-    allNotes.filter((n) => privateIds.has(n.id)),
-    keptNotes,
+    [...privateNotesInBundle, ...extraPrivateNotes],
+    [...keptNotes, ...extraShareableNotes],
   );
   let redactedAny = false;
   const redacted = keptNotes.map((note) => {
@@ -216,7 +261,9 @@ function referencesExcluded(
 export function privateResidueIn(json: string, privateNoteIds: ReadonlySet<string>): string[] {
   const found: string[] = [];
   for (const id of privateNoteIds) {
-    if (id.length > 0 && json.includes(id)) found.push(id);
+    // Short ids (e.g. 'P') would match unrelated text raw, so they are only
+    // matched as a quoted JSON string; real ids are matched anywhere.
+    if (id.length > 0 && json.includes(id.length >= 8 ? id : JSON.stringify(id))) found.push(id);
   }
   return found;
 }
