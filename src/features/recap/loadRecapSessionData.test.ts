@@ -116,7 +116,7 @@ describe('loadRecapSessionData', () => {
     const campaignNotes = [privateNote];
     mocks.getNotesByCampaign.mockResolvedValue(campaignNotes);
     const result = await loadRecapSessionData('s1', 'c1');
-    expect(result?.campaignNotes).toBe(campaignNotes);
+    expect(result?.campaignNotes).toEqual(campaignNotes);
     expect(result?.campaignNotes[0]?.visibility).toBe('private');
   });
 

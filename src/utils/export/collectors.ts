@@ -306,12 +306,12 @@ export async function collectCharacterBundle(characterId: string): Promise<Colle
       );
     }
     const campaignIds = new Set(notes.map((note) => note.campaignId));
-    const campaignNotes = await Promise.all([...campaignIds].map((id) => getNotesByCampaign(id)));
+    const campaignNotes = await Promise.all([...campaignIds].map((id) => getNotesByCampaign(id, { includeDeleted: true })));
     const allCampaignNotes = campaignNotes.flat();
     setExtraPrivateNotes(
       closed.contents,
       allCampaignNotes.filter((note) => note.visibility === 'private').map(({ id, title }) => ({ id, title })),
-      allCampaignNotes.filter((note) => note.visibility !== 'private').map(({ title }) => ({ title })),
+      allCampaignNotes.filter((note) => note.visibility !== 'private' && note.deletedAt === undefined).map(({ title }) => ({ title })),
     );
     return { success: true, contents: closed.contents };
   } catch (err) {
@@ -439,11 +439,11 @@ export async function collectSessionBundle(sessionId: string): Promise<Collector
         + `they would have been rejected on import. Missing: ${closed.missingEndpoints.join(', ')}`,
       );
     }
-    const campaignNotes = await getNotesByCampaign(session.campaignId);
+    const campaignNotes = await getNotesByCampaign(session.campaignId, { includeDeleted: true });
     setExtraPrivateNotes(
       closed.contents,
       campaignNotes.filter((note) => note.visibility === 'private').map(({ id, title }) => ({ id, title })),
-      campaignNotes.filter((note) => note.visibility !== 'private').map(({ title }) => ({ title })),
+      campaignNotes.filter((note) => note.visibility !== 'private' && note.deletedAt === undefined).map(({ title }) => ({ title })),
     );
     return { success: true, contents: closed.contents };
   } catch (err) {

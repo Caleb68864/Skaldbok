@@ -81,4 +81,13 @@ describe('private links in partial bundles', () => {
       expect(json).toContain(TITLE);
     }
   });
+
+  it('test_06_trashed_private_note_is_still_a_redaction_target', async () => {
+    await db.notes.update('P', { deletedAt: '2026-02-01T00:00:00.000Z' });
+    for (const scope of ['session', 'character'] as const) {
+      const json = await getSerialized(scope);
+      expect(json).not.toContain(TITLE);
+      expect(json).not.toContain('"id": "P"');
+    }
+  });
 });

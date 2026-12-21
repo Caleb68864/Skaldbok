@@ -324,6 +324,21 @@ function validateContentsEntities(
     }
   }
 
+  // portraits and attachments are not schema-checked here, but the merge expects
+  // arrays: a group of any other shape is skipped with a warning, like the rest.
+  for (const group of ['portraits', 'attachments'] as const) {
+    const value = (validated as Record<string, unknown>)[group];
+    if (value !== undefined && !Array.isArray(value)) {
+      warnings.push({
+        entityType: group,
+        entityIndex: 0,
+        path: '',
+        message: `Expected an array, got ${value === null ? 'object' : typeof value}. Ignored.`,
+      });
+      delete (validated as Record<string, unknown>)[group];
+    }
+  }
+
   // attachments — not schema-checked here (this comment used to say they were
   // validated by `bundleContentsSchema`; the parse uses the envelope schema,
   // whose `contents` is untyped). The merge checks each one instead: the image

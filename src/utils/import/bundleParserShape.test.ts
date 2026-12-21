@@ -58,4 +58,16 @@ describe('parseBundle contents group shape', () => {
     expect(result.bundle.contents.sessions).toEqual([validSession]);
     expect(result.warnings).toEqual([]);
   });
+
+  it('test_05_skips_non_array_portraits_and_attachments', () => {
+    const result = parseContents({ portraits: {}, attachments: 'x', sessions: [validSession] });
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.warnings).toContainEqual(expect.objectContaining({ entityType: 'portraits' }));
+    expect(result.warnings).toContainEqual(expect.objectContaining({ entityType: 'attachments' }));
+    expect(result.bundle.contents.portraits).toBeUndefined();
+    expect(result.bundle.contents.attachments).toBeUndefined();
+    expect(result.bundle.contents.sessions).toEqual([validSession]);
+  });
 });
