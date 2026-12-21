@@ -46,12 +46,13 @@ async function seedOneRowPerTable(): Promise<void> {
   await db.campaigns.add({
     id: CAMPAIGN_ID,
     name: 'Parity',
-    system: BUNDLED_SYSTEMS[0].id,
+    system: 'parity-custom-system',
     status: 'active',
     ...stamp,
   } as never);
 
-  await db.systems.add(BUNDLED_SYSTEMS[0] as never);
+  // A user-made ruleset: bundled ids are skipped on import by design (spec 05).
+  await db.systems.add({ ...BUNDLED_SYSTEMS[0], id: 'parity-custom-system' } as never);
 
   await db.sessions.add({
     id: 'sess-1',
