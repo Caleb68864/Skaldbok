@@ -261,7 +261,9 @@ function referencesExcluded(
 export function privateResidueIn(json: string, privateNoteIds: ReadonlySet<string>): string[] {
   const found: string[] = [];
   for (const id of privateNoteIds) {
-    if (id.length > 0 && json.includes(JSON.stringify(id))) found.push(id);
+    // Short ids (e.g. 'P') would match unrelated text raw, so they are only
+    // matched as a quoted JSON string; real ids are matched anywhere.
+    if (id.length > 0 && json.includes(id.length >= 8 ? id : JSON.stringify(id))) found.push(id);
   }
   return found;
 }
