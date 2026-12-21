@@ -5,9 +5,12 @@ name: CI
 # protects anything if something runs it. Nothing did. Typecheck, tests and
 # build together take about twenty seconds.
 on:
+  # pull_request already covers every branch with a PR, so pushes only need the
+  # default and release branches. Drafts do not run CI (no failure emails for WIP).
   push:
-    branches: ['**']
+    branches: [main, Production]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # Only superseded PR runs are cancelled. A run for a push to the default branch gets its own
 # group (the run id), so a quick second merge can never cancel the first merge's verdict.
@@ -17,6 +20,7 @@ concurrency:
 
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
