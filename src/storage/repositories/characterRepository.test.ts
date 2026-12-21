@@ -121,6 +121,8 @@ describe('patch', () => {
   it('merges the returned fields and stamps updatedAt', async () => {
     const character = await seedCharacter('c1');
     const before = character.updatedAt;
+    // updatedAt has millisecond resolution; without a gap the stamp can equal the seed's.
+    await new Promise((resolve) => setTimeout(resolve, 5));
 
     const updated = await patch('c1', () => ({ name: 'Renamed' }));
 

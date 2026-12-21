@@ -105,4 +105,4 @@ state, which is safe. Resume command is unchanged (see above).
 - To resume (after the owner re-enables Codex): re-run the queue, then `--audit 5`, fix the parity test
   via spec 05, full suite, PR, merge on green CI.
 
-- Decided by agent (owner may revisit), 2026-12-21: CI no longer runs on draft PRs (opened/synchronize/reopened/ready_for_review) and pushes only run on main and Production, to stop failure emails from WIP pushes.
+- Decided by agent (owner may revisit), 2026-12-21: CI no longer runs on draft PRs (opened/synchronize/reopened/ready_for_review) and pushes only run on main and Production, to stop failure emails from WIP pushes. Also fixed a same-millisecond flake in characterRepository.test.ts (CI failure on the workflow PR).
