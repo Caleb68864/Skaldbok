@@ -6,7 +6,7 @@ Each item has a file, a failing scenario, a fix and a test that fails on the old
 
 ## UI layer
 
-- **W1. Two dialogs open at once fight over Tab and Escape** — OPEN.
+- **W1. Two dialogs open at once fight over Tab and Escape** — DONE 2026-12-21 (blitz PR, reviewed).
   `src/hooks/useModalBehaviour.ts:68-94`, from `SessionScreen.tsx:783-793`
   (End Session "Preview recap"). Both dialogs listen on `document`; Tab ping-pongs
   focus, Escape closes both. Fix: a module-level stack; only the top dialog acts.
@@ -15,7 +15,7 @@ Each item has a file, a failing scenario, a fix and a test that fails on the old
   `features/campaign/CampaignContext.tsx:570-594`; `useSessionEncounter.ts:56-58`,
   `useEncounterList.ts:22-24` reload only on session id. New log entries attach to an
   encounter the screen shows as ended. Fix: reload encounter state after reopen.
-- **W3. Start Encounter has no error handling** — OPEN. `SessionScreen.tsx:439-487`
+- **W3. Start Encounter has no error handling** — DONE 2026-12-21 (blitz PR, reviewed). `SessionScreen.tsx:439-487`
   (`try`/`finally`, no `catch`). A failed party add leaves the dialog open, silent;
   a second tap creates a second encounter. Fix: catch, toast, refresh if the
   encounter exists. Test: reject `addPartyCharactersToEncounter`; one encounter, error toast.
@@ -26,14 +26,14 @@ Each item has a file, a failing scenario, a fix and a test that fails on the old
   `src/hooks/usePwaInstall.ts:13-46`. `beforeinstallprompt` fires once at load and the
   listener exists only while Settings is mounted; `prompt()` is reused after a
   dismissal. Fix: capture at startup; clear the prompt after `userChoice`.
-- **W6. Several saves fail silently** — OPEN. `SessionScreen.tsx:386-413`
+- **W6. Several saves fail silently** — DONE 2026-12-21 (blitz PR, reviewed). `SessionScreen.tsx:386-413`
   (`confirmEndSession`), `notes/PromoteEntriesSheet.tsx:262-307`,
   `party/PartyInventoryTab.tsx:443-475`. No `catch`, no toast, unhandled rejection.
   Fix: catch and toast in each handler.
 - **W7. Coin changes dropped while a coin log entry is being written** — OPEN.
   `features/session/useSessionLog.ts:436-448` resets the buffer after the `await`
   (the resource buffer at `:333-335` clears first). Fix: copy and clear before writing.
-- **W8. Party inventory says "Not enough coin" when there is enough** — OPEN.
+- **W8. Party inventory says "Not enough coin" when there is enough** — DONE 2026-12-21 (blitz PR, reviewed).
   `PartyInventoryTab.tsx:84-103` (`makeChange` only borrows upward): 15 silver cannot
   pay 1 gold. Fix: use `remakeCurrency`/`decomposeAmount`.
 - **W9. Create Campaign Name and Description labels not linked to inputs** — OPEN.
@@ -59,7 +59,7 @@ Each item has a file, a failing scenario, a fix and a test that fails on the old
   `utils/import/bundleParser.ts:226-227,292-293`. `{"notes":{}}` throws a TypeError and
   the toast says the file could not be read. Fix: warn and skip, as
   `referenceBundleParser.ts:92-99` does.
-- **D5. An imported bundle can override a built-in ruleset** — OPEN.
+- **D5. An imported bundle can override a built-in ruleset** — DONE 2026-12-21 (blitz PR, reviewed).
   `utils/import/mergeEngine.ts:377,394-399`; `useSystemDefinition.ts:69`. A bundle row
   for `classic-fantasy` with version 9999 replaces the shipped rules. Fix: skip and
   report `systems` rows whose id is in `BUNDLED_SYSTEMS`.
@@ -106,3 +106,4 @@ state, which is safe. Resume command is unchanged (see above).
   via spec 05, full suite, PR, merge on green CI.
 
 - Decided by agent (owner may revisit), 2026-12-21: CI no longer runs on draft PRs (opened/synchronize/reopened/ready_for_review) and pushes only run on main and Production, to stop failure emails from WIP pushes. Also fixed a same-millisecond flake in characterRepository.test.ts (CI failure on the workflow PR).
+- Decided by agent (owner may revisit), 2026-12-21: D5 skips bundled-id systems on import (parity test fixture now uses a user-made system id). W8 keeps borrow-from-higher change and only rebuilds from the total when that fails and no value would be dropped.

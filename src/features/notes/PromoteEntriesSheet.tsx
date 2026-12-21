@@ -21,6 +21,7 @@ import type { Note, NoteType } from '../../types/note';
 import { cn } from '../../lib/utils';
 import { useModalBehaviour } from '../../hooks/useModalBehaviour';
 import { useNoteTypeConfig } from '../../hooks/useConfigurableDefaults';
+import { useToast } from '../../context/ToastContext';
 
 
 /**
@@ -186,6 +187,7 @@ async function tagEntries(entries: Note[], tags: string[]): Promise<void> {
  * simply tag them — the source entries are never deleted.
  */
 export function PromoteEntriesSheet({ entries, campaignId, onClose, onDone, initialMode = 'new' }: PromoteEntriesSheetProps) {
+  const { showToast } = useToast();
   const noteTypeConfig = useNoteTypeConfig();
   /** Types a promoted note may take — the configured `promotable` ones, in order. */
   const SELECTABLE_NOTE_TYPES = useMemo<{ value: NoteType; label: string }[]>(
@@ -273,6 +275,9 @@ export function PromoteEntriesSheet({ entries, campaignId, onClose, onDone, init
       });
       onDone?.();
       onClose();
+    } catch (error) {
+      console.error('PromoteEntriesSheet.handlePromoteNew failed:', error);
+      showToast('Could not promote the entries', 'error');
     } finally {
       setSaving(false);
     }
@@ -289,6 +294,9 @@ export function PromoteEntriesSheet({ entries, campaignId, onClose, onDone, init
       );
       onDone?.();
       onClose();
+    } catch (error) {
+      console.error('PromoteEntriesSheet.handleAddToExisting failed:', error);
+      showToast('Could not append to the note', 'error');
     } finally {
       setSaving(false);
     }
@@ -301,6 +309,9 @@ export function PromoteEntriesSheet({ entries, campaignId, onClose, onDone, init
       await tagEntries(entries, tagOnlyTags);
       onDone?.();
       onClose();
+    } catch (error) {
+      console.error('PromoteEntriesSheet.handleTagOnly failed:', error);
+      showToast('Could not promote the entries', 'error');
     } finally {
       setSaving(false);
     }
