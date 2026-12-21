@@ -639,7 +639,8 @@ export function CampaignProvider({ children }: { children: ReactNode }) {
       // and the in-memory copy would otherwise keep showing the previous value.
       const stored = await campaignRepository.getCampaignById(activeCampaign.id);
       const campaign = stored ?? activeCampaign;
-      if (stored && stored.updatedAt !== activeCampaign.updatedAt) setActiveCampaign_(stored);
+      // Functional update: if the user switched campaigns during the read, leave that switch alone.
+      if (stored && stored.updatedAt !== activeCampaign.updatedAt) setActiveCampaign_(prev => (prev && prev.id === stored.id ? stored : prev));
       const party = await resolvePartyWithMembers(campaign);
       setActiveParty_(party);
 
