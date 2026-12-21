@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useCampaignContext } from './CampaignContext';
 import { createCampaignWithParty } from '../../storage/repositories/campaignRepository';
 import { useToast } from '../../context/ToastContext';
@@ -13,6 +13,8 @@ export interface CampaignCreateModalProps {
 export function CampaignCreateModal({ onClose }: CampaignCreateModalProps) {
   const { setActiveCampaign } = useCampaignContext();
   const { showToast } = useToast();
+  const nameId = useId();
+  const descriptionId = useId();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [system, setSystem] = useState(DEFAULT_SYSTEM_ID);
@@ -63,10 +65,11 @@ export function CampaignCreateModal({ onClose }: CampaignCreateModalProps) {
         <h2 className="text-[var(--color-text)] mb-4">Create Campaign</h2>
         <form onSubmit={handleSubmit}>
           <div className="mb-3">
-            <label className="block text-[var(--color-text-muted)] mb-1 text-sm">
+            <label htmlFor={nameId} className="block text-[var(--color-text-muted)] mb-1 text-sm">
               Name *
             </label>
             <input
+              id={nameId}
               type="text"
               value={name}
               onChange={e => setName(e.target.value)}
@@ -96,10 +99,11 @@ export function CampaignCreateModal({ onClose }: CampaignCreateModalProps) {
             </p>
           </div>
           <div className="mb-4">
-            <label className="block text-[var(--color-text-muted)] mb-1 text-sm">
+            <label htmlFor={descriptionId} className="block text-[var(--color-text-muted)] mb-1 text-sm">
               Description (optional)
             </label>
             <textarea
+              id={descriptionId}
               value={description}
               onChange={e => setDescription(e.target.value)}
               placeholder="Brief description..."

@@ -439,12 +439,29 @@ export function useSessionLog() {
     const parts = Object.values(buf.changes)
       .filter(entry => entry.delta !== 0)
       .map(entry => `${entry.delta > 0 ? '+' : ''}${entry.delta}${entry.abbr}`);
+    // Empty the buffer before the write (as the resource buffer does): a coin change
+    // arriving during the await belongs to the next batch instead of being wiped.
+    if (buf.timer !== null) clearTimeout(buf.timer);
+    coinBuffer.current = { character: '', changes: {}, session: null, timer: null };
     if (parts.length > 0) {
       // "Coins" is Dragonbane's word for the purse; Traveller's is "Credits".
       const purse = currencyLabelRef.current;
-      await logToSession(`${buf.character}: ${purse} ${parts.join(' ')}`, 'generic', {}, { session: buf.session });
+      try {
+        await logToSession(`${buf.character}: ${purse} ${parts.join(' ')}`, 'generic', {}, { session: buf.session });
+      } catch (error) {
+        // The write failed: put the changes back so the next flush retries them
+        // instead of silently losing them.
+        const next = coinBuffer.current;
+        if (!next.character || next.character === buf.character) {
+          next.character = buf.character;
+          next.session = next.session ?? buf.session;
+          for (const [coin, entry] of Object.entries(buf.changes)) {
+            next.changes[coin] = { delta: (next.changes[coin]?.delta ?? 0) + entry.delta, abbr: entry.abbr };
+          }
+        }
+        throw error;
+      }
     }
-    coinBuffer.current = { character: '', changes: {}, session: null, timer: null };
   }, [logToSession]);
 
   /**
@@ -475,11 +492,12 @@ export function useSessionLog() {
     delta: number,
     abbr?: string,
   ) => {
-    const buf = coinBuffer.current;
     // If the character changes, flush previous buffer first
-    if (buf.character && buf.character !== characterName) {
-      flushCoinBuffer();
+    if (coinBuffer.current.character && coinBuffer.current.character !== characterName) {
+      flushCoinBuffer().catch(error => console.error('useSessionLog: coin flush failed', error));
     }
+    // Read after the flush, which swaps in a fresh buffer.
+    const buf = coinBuffer.current;
     // Accumulate
     buf.character = characterName;
     // Remember the session so a flush after it ends still writes the entry.
@@ -492,7 +510,7 @@ export function useSessionLog() {
     // Reset debounce timer (3 seconds)
     if (buf.timer !== null) clearTimeout(buf.timer);
     buf.timer = setTimeout(() => {
-      flushCoinBuffer();
+      flushCoinBuffer().catch(error => console.error('useSessionLog: coin flush failed', error));
     }, 3000);
   }, [flushCoinBuffer, activeSession]);
 
