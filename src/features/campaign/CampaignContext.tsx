@@ -635,11 +635,17 @@ export function CampaignProvider({ children }: { children: ReactNode }) {
   const refreshParty = useCallback(async () => {
     if (!activeCampaign) return;
     try {
-      const party = await resolvePartyWithMembers(activeCampaign);
+      // Re-read the row: callers such as "Set mine" change the campaign in storage,
+      // and the in-memory copy would otherwise keep showing the previous value.
+      const stored = await campaignRepository.getCampaignById(activeCampaign.id);
+      const campaign = stored ?? activeCampaign;
+      // Functional update: if the user switched campaigns during the read, leave that switch alone.
+      if (stored && stored.updatedAt !== activeCampaign.updatedAt) setActiveCampaign_(prev => (prev && prev.id === stored.id ? stored : prev));
+      const party = await resolvePartyWithMembers(campaign);
       setActiveParty_(party);
 
-      if (activeCampaign.activeCharacterMemberId && party) {
-        const member = party.members.find(m => m.id === activeCampaign.activeCharacterMemberId) ?? null;
+      if (campaign.activeCharacterMemberId && party) {
+        const member = party.members.find(m => m.id === campaign.activeCharacterMemberId) ?? null;
         setActiveCharacterInCampaign_(member);
       } else {
         setActiveCharacterInCampaign_(null);

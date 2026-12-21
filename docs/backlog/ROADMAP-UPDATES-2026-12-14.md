@@ -19,10 +19,10 @@ Each item has a file, a failing scenario, a fix and a test that fails on the old
   (`try`/`finally`, no `catch`). A failed party add leaves the dialog open, silent;
   a second tap creates a second encounter. Fix: catch, toast, refresh if the
   encounter exists. Test: reject `addPartyCharactersToEncounter`; one encounter, error toast.
-- **W4. "Set mine" saves but the screen does not update** — OPEN.
+- **W4. "Set mine" saves but the screen does not update** — DONE 2026-12-21 (blitz PR, reviewed).
   `ManagePartyDrawer.tsx:141-147` with `CampaignContext.tsx:635-650`: `refreshParty`
   reads the stale in-memory campaign. Fix: re-read the campaign after saving.
-- **W5. Install button rarely appears; second tap after dismiss throws** — OPEN.
+- **W5. Install button rarely appears; second tap after dismiss throws** — DONE 2026-12-21 (blitz PR, reviewed).
   `src/hooks/usePwaInstall.ts:13-46`. `beforeinstallprompt` fires once at load and the
   listener exists only while Settings is mounted; `prompt()` is reused after a
   dismissal. Fix: capture at startup; clear the prompt after `userChoice`.
@@ -30,13 +30,13 @@ Each item has a file, a failing scenario, a fix and a test that fails on the old
   (`confirmEndSession`), `notes/PromoteEntriesSheet.tsx:262-307`,
   `party/PartyInventoryTab.tsx:443-475`. No `catch`, no toast, unhandled rejection.
   Fix: catch and toast in each handler.
-- **W7. Coin changes dropped while a coin log entry is being written** — OPEN.
+- **W7. Coin changes dropped while a coin log entry is being written** — DONE 2026-12-21 (blitz PR, reviewed).
   `features/session/useSessionLog.ts:436-448` resets the buffer after the `await`
   (the resource buffer at `:333-335` clears first). Fix: copy and clear before writing.
 - **W8. Party inventory says "Not enough coin" when there is enough** — DONE 2026-12-21 (blitz PR, reviewed).
   `PartyInventoryTab.tsx:84-103` (`makeChange` only borrows upward): 15 silver cannot
   pay 1 gold. Fix: use `remakeCurrency`/`decomposeAmount`.
-- **W9. Create Campaign Name and Description labels not linked to inputs** — OPEN.
+- **W9. Create Campaign Name and Description labels not linked to inputs** — DONE 2026-12-21 (blitz PR, reviewed).
   `CampaignCreateModal.tsx:66-77, 98-107`. Fix: `htmlFor`/`id`. Test: `getByLabelText`.
 
 ## Data layer
@@ -107,3 +107,6 @@ state, which is safe. Resume command is unchanged (see above).
 
 - Decided by agent (owner may revisit), 2026-12-21: CI no longer runs on draft PRs (opened/synchronize/reopened/ready_for_review) and pushes only run on main and Production, to stop failure emails from WIP pushes. Also fixed a same-millisecond flake in characterRepository.test.ts (CI failure on the workflow PR).
 - Decided by agent (owner may revisit), 2026-12-21: D5 skips bundled-id systems on import (parity test fixture now uses a user-made system id). W8 keeps borrow-from-higher change and only rebuilds from the total when that fails and no value would be dropped.
+- Decided by agent (owner may revisit), 2026-12-21: CI concurrency group now gives draft runs their own group (draft runs can no longer cancel the real ready-for-review run). W4 fixed in `refreshParty` (re-reads the campaign row) rather than in the drawer; W2 stays OPEN as a design question for the owner.
+- Known gap (W7, found in review 2026-12-21): if a coin log write fails while a different character's coin change is already buffered, the failed entry is dropped with a console error (same-character failures are restored). A retry list was attempted but not finished.
+- Known gap (W4): Set mine now gives activeCampaign a new identity, so NoteEditorScreen's effect (depends on the whole activeCampaign) can re-run and reset the editor text if an earlier autosave had failed. Narrow that effect to activeCampaign.id.

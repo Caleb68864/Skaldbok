@@ -7,6 +7,8 @@ import { ensurePersistentStorage } from './storage/persistence';
 import { flushAll, flushWhenPageHides } from './features/persistence/autosaveFlush';
 import { setVersionChangeFlush } from './storage/db/client';
 import { installDiagnosticsCapture } from './utils/diagnostics';
+// Registers the install-prompt listener at startup; the event fires once, before Settings mounts.
+import './hooks/usePwaInstall';
 import './styles/tailwind.css';
 import './styles/fonts.css';
 
