@@ -161,7 +161,10 @@ export default function NoteEditorScreen() {
 
     // Only for a different note. This effect also re-runs when the campaign context
     // changes, and that must not unmount the editor someone is typing in.
-    if (loadedIdRef.current !== id) setLoading(true);
+    // An already-loaded note is never re-read when the effect re-runs for another
+    // reason (campaign switch, hydration): that would overwrite unsaved typing.
+    if (loadedIdRef.current === id) return;
+    setLoading(true);
     getNoteById(id).then(loaded => {
       if (!mounted) return;
       loadedIdRef.current = id;

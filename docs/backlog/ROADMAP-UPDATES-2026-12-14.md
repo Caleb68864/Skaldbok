@@ -114,3 +114,8 @@ state, which is safe. Resume command is unchanged (see above).
 ## 2026-12-28 review of the 12-21 merges (blitz)
 - Markdown share paths (`exportSessionMarkdown`, `exportSessionBundle`, `exportNote`, `copyNoteAsMarkdown`, `exportAllNotes`) built their link-redaction list from live notes only, so a link in a shared note to a *deleted* private note kept the private title (the JSON bundle path was fixed in #17 but these were not). They now read deleted notes too, and a deleted shared note no longer vouches for a title. Test: `redactPrivateLinks.test.ts`.
 - Checked and fine: #17 bundle redaction (`setExtraPrivateNotes` is keyed on the same contents object the collectors return and `serializeBundle` receives), array-shape guards in `bundleParser`, #19 bundled-system skip (non-destructive), #19 modal stack, #19 `makeChange` (refuses rather than loses value), #20 `refreshParty`.
+
+## 2026-12-28 round two
+- Fail-closed redaction: `getNotesForRedaction` (noteRepository) returns every campaign note including deleted ones, and treats a record that fails schema validation as private. Used by the Markdown export paths and the session/character bundle collectors. Test: `privateBundleLinks.test.ts` test_06.
+- NoteEditorScreen no longer re-reads a note it has already loaded when the effect re-runs (campaign switch, hydration), so unsaved typing cannot be reset. Test in `noteEditorNavigation.test.tsx`.
+- With several parties on one campaign (reachable on main through a party restored from Trash or a bundle from another device): Trash now lists deleted seats from every party (`getDeletedMembers`), and the ledger payee picker uses the campaign's active party (`useLedgerSplit`). Tests: `deletedMembersSeveralParties.test.ts`, `useLedgerSplitActiveParty.test.tsx`.

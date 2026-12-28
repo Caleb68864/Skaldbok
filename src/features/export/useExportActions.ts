@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { useCampaignContext } from '../campaign/CampaignContext';
 import { useToast } from '../../context/ToastContext';
 import { useAppState } from '../../context/AppStateContext';
-import { getNoteById, getNotesByCampaign, getNotesBySession } from '../../storage/repositories/noteRepository';
+import { getNoteById, getNotesByCampaign, getNotesBySession, getNotesForRedaction } from '../../storage/repositories/noteRepository';
 import { getLinksFrom } from '../../storage/repositories/entityLinkRepository';
 import { getSessionById, getSessionsByCampaign } from '../../storage/repositories/sessionRepository';
 import { getAttachmentsByNote } from '../../storage/repositories/attachmentRepository';
@@ -132,8 +132,8 @@ export function useExportActions() {
       // `[[Its Real Title]]` here and degraded to plain text there — the same
       // rule at two exits, disagreeing. Unresolved is the correct outcome: the
       // target is not in the export.
-      const redactionNotes = await getNotesByCampaign(activeCampaign.id, { includeDeleted: true });
-      const campaignNotes = redactionNotes.filter((n) => n.deletedAt === undefined);
+      const redactionNotes = await getNotesForRedaction(activeCampaign.id);
+      const campaignNotes = await getNotesByCampaign(activeCampaign.id);
       const allNotes = excludePrivateNotes(campaignNotes);
       const attachments = await getAttachmentsByNote(noteId);
       // Must match the ZIP entry names, which are sanitised — see
@@ -205,7 +205,7 @@ export function useExportActions() {
       // S25: and links from them to any private note in the campaign are redacted.
       const shareableNotes = redactNotesForShare(
         excludePrivateNotes(linkedNotes),
-        await getNotesByCampaign(activeCampaign.id, { includeDeleted: true }),
+        await getNotesForRedaction(activeCampaign.id),
       );
 
       const allEntityLinks: EntityLink[] = [];
@@ -275,7 +275,7 @@ export function useExportActions() {
       // S25: and links from them to any private note in the campaign are redacted.
       const shareableNotes = redactNotesForShare(
         excludePrivateNotes(linkedNotes),
-        await getNotesByCampaign(activeCampaign.id, { includeDeleted: true }),
+        await getNotesForRedaction(activeCampaign.id),
       );
 
       const allEntityLinks: EntityLink[] = [];
@@ -337,8 +337,8 @@ export function useExportActions() {
         ...(await getLinksFrom(noteId, 'contains')),
       ] as EntityLink[];
       // Privacy-filtered corpus, for the same reason as `exportNote` above.
-      const redactionNotes = await getNotesByCampaign(activeCampaign.id, { includeDeleted: true });
-      const campaignNotes = redactionNotes.filter((n) => n.deletedAt === undefined);
+      const redactionNotes = await getNotesForRedaction(activeCampaign.id);
+      const campaignNotes = await getNotesByCampaign(activeCampaign.id);
       const allNotes = excludePrivateNotes(campaignNotes);
 
       const [shared] = redactNotesForShare([note], redactionNotes);
@@ -372,8 +372,8 @@ export function useExportActions() {
       // Private notes are excluded: this writes a shareable ZIP, and the JSON
        // bundle paths below already filter. Without this the two export routes
        // disagreed about what "private" means.
-      const redactionNotes = await getNotesByCampaign(activeCampaign.id, { includeDeleted: true });
-      const campaignNotes = redactionNotes.filter((n) => n.deletedAt === undefined);
+      const redactionNotes = await getNotesForRedaction(activeCampaign.id);
+      const campaignNotes = await getNotesByCampaign(activeCampaign.id);
       const allNotes = redactNotesForShare(excludePrivateNotes(campaignNotes), redactionNotes);
       if (allNotes.length === 0) {
         showToast('No notes to export');

@@ -28,6 +28,7 @@ export function useLedgerSplit() {
   const [payeeOptions, setPayeeOptions] = useState<PayeeOption[]>([]);
 
   const campaignId = activeCampaign?.id;
+  const activePartyId = activeCampaign?.activePartyId;
 
   const reload = useCallback(async () => {
     if (!campaignId) {
@@ -38,7 +39,7 @@ export function useLedgerSplit() {
 
     // Party seats are a convenience for the picker, never a requirement: a row
     // can name anyone, and the ledger works with no party configured at all.
-    const party = await partyRepository.getPartyByCampaign(campaignId);
+    const party = await partyRepository.getPartyByCampaign(campaignId, { preferPartyId: activePartyId });
     if (!party) {
       setPayeeOptions([]);
       return;
@@ -54,7 +55,7 @@ export function useLedgerSplit() {
           'Unnamed crew member',
       })),
     );
-  }, [campaignId]);
+  }, [campaignId, activePartyId]);
 
   useEffect(() => {
     reload().catch(console.error);

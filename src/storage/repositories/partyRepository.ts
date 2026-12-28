@@ -237,6 +237,11 @@ export async function softDeletePartyMember(memberId: string, txId?: string): Pr
   }
 }
 
+/** Ids of every party row of a campaign, live or deleted. */
+async function partyIdsOfCampaign(campaignId: string): Promise<string[]> {
+  return (await db.parties.where('campaignId').equals(campaignId).toArray()).map(party => party.id);
+}
+
 /**
  * Every soft-deleted member of a campaign's party, newest deletion first.
  *
@@ -244,7 +249,8 @@ export async function softDeletePartyMember(memberId: string, txId?: string): Pr
  * `PartyMember` carries a `partyId`, not a `campaignId`, so the campaign scope
  * has to come through the party — and through the *deleted-inclusive* lookup,
  * because a party that was itself soft-deleted still owns the members the user
- * is looking for. Returns nothing when the campaign has no party at all.
+ * is looking for. Spans every party of the campaign. Returns nothing when the
+ * campaign has no party at all.
  *
  * Removing a member from the party drawer has always been a soft delete; there
  * was simply nothing that listed the result, so the seat was unrecoverable in
@@ -254,10 +260,13 @@ export async function softDeletePartyMember(memberId: string, txId?: string): Pr
  */
 export async function getDeletedMembers(campaignId: string): Promise<PartyMember[]> {
   try {
-    const party = await getPartyByCampaign(campaignId, { includeDeleted: true });
-    if (!party) return [];
+    // Every party of the campaign, not just one: a campaign can hold several
+    // (a restored party, a bundle from another device) and a seat removed from
+    // any of them must stay recoverable.
+    const partyIds = await partyIdsOfCampaign(campaignId);
+    if (partyIds.length === 0) return [];
     const rows = onlyDeleted(
-      (await db.partyMembers.where('partyId').equals(party.id).toArray()) as PartyMember[],
+      (await db.partyMembers.where('partyId').anyOf(partyIds).toArray()) as PartyMember[],
     );
     // A seat whose character is in the Trash went down with that character
     // (characterRepository.softDelete cascades to its seats) and comes back

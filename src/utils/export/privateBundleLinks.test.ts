@@ -90,4 +90,14 @@ describe('private links in partial bundles', () => {
       expect(json).not.toContain('"id": "P"');
     }
   });
+
+  it('test_06_a_private_note_that_fails_validation_is_still_a_redaction_target', async () => {
+    // A damaged field makes the record fail baseNoteSchema; it must fail closed.
+    await db.notes.update('P', { createdAt: 12345 } as never);
+    for (const scope of ['session', 'character'] as const) {
+      const json = await getSerialized(scope);
+      expect(json).not.toContain(TITLE);
+      expect(json).toContain(PRIVATE_LINK_TEXT);
+    }
+  });
 });

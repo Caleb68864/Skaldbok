@@ -95,4 +95,20 @@ describe('NoteEditorScreen moving between notes', () => {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
     expect(screen.getByDisplayValue('Alpha typing')).toBeTruthy();
   });
+
+  it('keeps unsaved typing when the active campaign id changes under the open note', async () => {
+    const original = stable.campaign;
+    const view = (
+      <MemoryRouter initialEntries={['/note/a/edit']}>
+        <Routes><Route path="/note/:id/edit" element={<NoteEditorScreen />} /></Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(view);
+    fireEvent.change(await screen.findByDisplayValue('Alpha'), { target: { value: 'Alpha typing' } });
+    stable.campaign = { ...original, activeCampaign: { id: 'c2', system: 'classic-fantasy' } };
+    rerender(<MemoryRouter initialEntries={['/note/a/edit']}><Routes><Route path="/note/:id/edit" element={<NoteEditorScreen />} /></Routes></MemoryRouter>);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(screen.getByDisplayValue('Alpha typing')).toBeTruthy();
+    stable.campaign = original;
+  });
 });

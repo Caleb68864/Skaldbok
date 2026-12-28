@@ -88,6 +88,39 @@ export async function getNotesByCampaign(campaignId: string, options?: { include
   }
 }
 
+/** A note as the export redaction sees it: enough to find links to it. */
+export interface RedactionNote {
+  id: string;
+  title?: string;
+  visibility?: string;
+  deletedAt?: string;
+}
+
+/**
+ * Every note of a campaign for link redaction: live and deleted, plus any record
+ * that fails validation.
+ *
+ * @remarks
+ * `getNotesByCampaign` drops a record that fails `baseNoteSchema`, so a private note
+ * with a damaged field would never be a redaction target and a shared note linking it
+ * would export the title. Fail closed: an unparseable record is treated as private
+ * (and live, so it cannot be mistaken for a deleted note that can vouch for nothing).
+ */
+export async function getNotesForRedaction(campaignId: string): Promise<RedactionNote[]> {
+  try {
+    const records = await db.notes.where('campaignId').equals(campaignId).toArray();
+    return records.flatMap((record): RedactionNote[] => {
+      const result = baseNoteSchema.safeParse(record);
+      if (result.success) return [result.data];
+      const raw = record as unknown as Record<string, unknown>;
+      if (typeof raw.id !== 'string') return [];
+      return [{ id: raw.id, title: typeof raw.title === 'string' ? raw.title : undefined, visibility: 'private' }];
+    });
+  } catch (e) {
+    throw new Error(`noteRepository.getNotesForRedaction failed: ${e}`, { cause: e });
+  }
+}
+
 /**
  * The ids of every live note marked `visibility: 'private'`.
  *
