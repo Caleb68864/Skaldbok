@@ -284,6 +284,36 @@ export async function getDeletedMembers(campaignId: string): Promise<PartyMember
   }
 }
 
+/** How a campaign's parties are told apart in a list: name, whether removed, and how many exist. */
+export interface PartyLabel {
+  name: string;
+  removed: boolean;
+}
+
+/**
+ * Party names for a campaign, keyed by party id, with the number of parties.
+ *
+ * @remarks
+ * For Trash, so two seats called "Astrid" can be told apart by the party they came
+ * from, and a seat whose party is itself removed says so (restoring it would put it
+ * back into a party nobody can see).
+ */
+export async function getPartyLabels(campaignId: string): Promise<{ labels: Map<string, PartyLabel>; total: number }> {
+  try {
+    const rows = await db.parties.where('campaignId').equals(campaignId).toArray();
+    const labels = new Map<string, PartyLabel>();
+    rows.forEach((row, index) => {
+      labels.set(row.id, {
+        name: (typeof row.name === 'string' && row.name.trim()) || `Party ${index + 1}`,
+        removed: Boolean(row.deletedAt),
+      });
+    });
+    return { labels, total: rows.length };
+  } catch (e) {
+    throw new Error(`partyRepository.getPartyLabels failed: ${e}`, { cause: e });
+  }
+}
+
 /** Restores a soft-deleted party member. No-op if missing or already live. */
 export async function restorePartyMember(memberId: string): Promise<void> {
   try {

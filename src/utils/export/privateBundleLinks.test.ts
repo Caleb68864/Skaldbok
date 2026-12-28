@@ -122,4 +122,32 @@ describe('private links in partial bundles', () => {
     expect(json).not.toContain('att-p');
     expect(json).not.toContain('"id": "P"');
   });
+
+  it('test_09_campaign_collector_reports_rows_it_could_not_read', async () => {
+    await db.notes.update('N', { createdAt: 12345 } as never);
+    await db.notes.update('O', { updatedAt: 1 } as never);
+    const result = await collectCampaignBundle(CAMPAIGN_ID);
+    if (!result.success) throw new Error(result.error);
+    expect(result.omitted).toEqual([{ label: 'notes', singular: 'note', count: 2 }]);
+    await db.notes.update('N', { createdAt: '2026-01-01T00:00:00.000Z' } as never);
+    await db.notes.update('O', { updatedAt: '2026-01-01T00:00:00.000Z' } as never);
+    const clean = await collectCampaignBundle(CAMPAIGN_ID);
+    if (!clean.success) throw new Error(clean.error);
+    expect(clean.omitted).toBeUndefined();
+  });
+
+  it('test_10_campaign_collector_counts_damaged_rows_in_every_table_it_reads', async () => {
+    const stamp = { schemaVersion: 1, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
+    await db.sessions.update('sess-1', { startedAt: 5 } as never);
+    await db.parties.add({ id: 'party-1', campaignId: CAMPAIGN_ID, name: 'Crew', ...stamp } as never);
+    await db.partyMembers.add({ id: 'pm-bad', partyId: 'party-1', createdAt: 5 } as never);
+    await db.creatureTemplates.add({ id: 'cr-bad', campaignId: CAMPAIGN_ID, name: 7 } as never);
+    // A damaged link counts when one end is in the bundle; a soft-deleted damaged row never does.
+    await db.entityLinks.add({ id: 'link-bad', fromEntityId: 'N', toEntityId: 'O', relationshipType: 5 } as never);
+    await db.creatureTemplates.add({ id: 'cr-gone', campaignId: CAMPAIGN_ID, name: 7, deletedAt: '2026-02-01T00:00:00.000Z' } as never);
+    const result = await collectCampaignBundle(CAMPAIGN_ID);
+    if (!result.success) throw new Error(result.error);
+    const counts = Object.fromEntries((result.omitted ?? []).map((entry) => [entry.label, entry.count]));
+    expect(counts).toMatchObject({ sessions: 1, 'party members': 1, creatures: 1, links: 1 });
+  });
 });

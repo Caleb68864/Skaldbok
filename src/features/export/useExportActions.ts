@@ -500,8 +500,21 @@ export function useExportActions() {
       // a `.click()` on a detached anchor whose object URL was revoked on the
       // next line — a DOM call with no failure mode, turning the safety card
       // green whether or not a file was ever written.
-      void updateSettings({ lastBackupAt: nowISO() });
-      showToast('Campaign exported');
+      const leftOut: string[] = [];
+      const privateCount = includePrivate
+        ? 0
+        : (result.contents.notes ?? []).filter((note) => note.visibility === 'private').length;
+      if (privateCount > 0) leftOut.push(`${privateCount} private note${privateCount === 1 ? '' : 's'}`);
+      for (const { label, singular, count } of result.omitted ?? []) leftOut.push(`${count} unreadable ${count === 1 ? singular : label}`);
+      if (leftOut.length === 0) {
+        void updateSettings({ lastBackupAt: nowISO(), lastPartialBackupAt: undefined, lastPartialBackupReason: undefined });
+        showToast('Campaign exported');
+      } else {
+        // Not a full backup, so it must not reset the reminder: record what it lacks.
+        const reason = leftOut.join(', ');
+        void updateSettings({ lastPartialBackupAt: nowISO(), lastPartialBackupReason: reason });
+        showToast(`Campaign exported, but not a full backup: left out ${reason}.`, 'warning', 10000);
+      }
     } catch (err) {
       showToast(privacyBlockedMessage(err) ?? 'Export failed. Please try again.');
       console.error('[useExportActions] exportCampaign error', err);

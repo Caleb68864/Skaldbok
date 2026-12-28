@@ -122,6 +122,13 @@ export async function softDeletePortraitsForCharacter(characterId: string, txId:
   );
 }
 
+/** Soft-deletes one portrait row by id. For undoing a copy whose character was never saved. */
+export async function softDeletePortrait(id: string, txId: string, now: string): Promise<void> {
+  const row = await db.portraits.get(id);
+  if (!row || row.deletedAt) return;
+  await db.portraits.update(id, { deletedAt: now, softDeletedBy: txId, updatedAt: now });
+}
+
 /** Clears the tombstone on every portrait deleted under `txId`. */
 export async function restorePortraitsForTxId(txId: string, now: string): Promise<void> {
   const rows = await db.portraits.where('softDeletedBy').equals(txId).toArray();

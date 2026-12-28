@@ -2,10 +2,13 @@ import { readTextFile } from './import/readTextFile';
 import { migrateCharacter } from './migrations';
 import * as characterRepository from '../storage/repositories/characterRepository';
 import { generateId } from './ids';
+import { generateSoftDeleteTxId } from './softDelete';
 import { nowISO } from './dates';
 import { BUNDLED_SYSTEMS } from '../systems/registry';
 import type { CharacterRecord } from '../types/character';
 import { importablePortraitUri } from './import/portraitUri';
+import * as portraitRepository from '../storage/repositories/portraitRepository';
+import { blobToBase64 } from './export/bundleSerializer';
 
 function sanitizeFilename(name: string): string {
   return name.replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-+|-+$/g, '') || 'character';
@@ -76,6 +79,23 @@ function sanitizeCharacterStrings(char: CharacterRecord): CharacterRecord {
   return sanitized;
 }
 
+/** The text of a library character export. A stored portrait is inlined; see {@link exportCharacter}. */
+export async function characterExportJson(character: CharacterRecord): Promise<string> {
+  // A portrait set since H8 lives in its own table and the record carries only its
+  // id, which means nothing in a file. Inline it as the data URL the importer reads,
+  // so the file is self-contained and names no row on this device.
+  let record: CharacterRecord = character;
+  if (character.portraitId) {
+    const { portraitId, ...rest } = character;
+    record = rest as CharacterRecord;
+    const portrait = await portraitRepository.getPortrait(portraitId);
+    if (portrait) {
+      record = { ...record, portraitUri: `data:${portrait.mimeType};base64,${await blobToBase64(portrait.blob)}` };
+    }
+  }
+  return JSON.stringify(record, null, 2);
+}
+
 /**
  * Downloads a single character as a `.skaldbok.json` file.
  *
@@ -85,8 +105,8 @@ function sanitizeCharacterStrings(char: CharacterRecord): CharacterRecord {
  * browser download via a temporary object URL — no server round-trip, in keeping
  * with the local-first design.
  */
-export function exportCharacter(character: CharacterRecord): void {
-  const json = JSON.stringify(character, null, 2);
+export async function exportCharacter(character: CharacterRecord): Promise<void> {
+  const json = await characterExportJson(character);
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -162,6 +182,12 @@ export async function importCharacter(file: File): Promise<ImportResult> {
     character = { ...character, id: generateId() };
   }
 
+  // A `portraitId` in a file names a row of whichever device wrote it, and on this
+  // device possibly the original character's own. Never share it: copy the portrait
+  // if it is here, so deleting one character cannot remove the other's picture.
+  const sourcePortraitId = character.portraitId;
+  character = { ...character, portraitId: undefined };
+
   // Fresh timestamps
   character = { ...character, createdAt: nowISO(), updatedAt: nowISO() };
 
@@ -170,9 +196,20 @@ export async function importCharacter(file: File): Promise<ImportResult> {
     warning = `Unknown system "${character.systemId}". The character was imported but may not display correctly.`;
   }
 
+  let copiedPortraitId: string | undefined;
   try {
+    if (sourcePortraitId) {
+      copiedPortraitId = await portraitRepository.copyPortrait(sourcePortraitId, character.id);
+      if (copiedPortraitId) character = { ...character, portraitId: copiedPortraitId };
+    }
     await characterRepository.save(character);
   } catch (e) {
+    // The character was not saved: do not leave its portrait copy behind.
+    if (copiedPortraitId) {
+      await portraitRepository
+        .softDeletePortrait(copiedPortraitId, generateSoftDeleteTxId(), nowISO())
+        .catch(() => {});
+    }
     return { success: false, error: `Failed to save imported character: ${String(e)}` };
   }
 

@@ -179,6 +179,14 @@ export interface AppSettings extends Versioned {
    */
   lastBackupAt?: string;
   /**
+   * ISO timestamp of the last campaign export that was **not** a full backup
+   * (private notes left out, or rows that could not be read). Never resets
+   * `lastBackupAt`; cleared when a full backup is made.
+   */
+  lastPartialBackupAt?: string;
+  /** What the last partial export left out, in words, e.g. "3 private notes". */
+  lastPartialBackupReason?: string;
+  /**
    * Days a campaign may go un-exported before the app warns. Overrides
    * `DEFAULT_BACKUP_REMINDER_DAYS`; read via `useBackupReminderDays()`.
    */

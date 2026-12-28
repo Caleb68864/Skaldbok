@@ -213,8 +213,13 @@ export default function CharacterLibraryScreen() {
     navigate('/character/sheet');
   }
 
-  function handleExport(char: CharacterRecord) {
-    exportCharacter(char);
+  async function handleExport(char: CharacterRecord) {
+    try {
+      await exportCharacter(char);
+    } catch (e) {
+      console.error('CharacterLibraryScreen: export failed', e);
+      showToast('Could not export the character', 'error');
+    }
   }
 
   async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
