@@ -5,13 +5,7 @@ import { resetDatabase } from '../../test-utils/resetDatabase';
 import { mergeBundle } from './mergeEngine';
 import type { BundleContents, BundleEnvelope } from '../../types/bundle';
 
-/**
- * Importing a bundle into a campaign that already has a party used to add the
- * bundle's party beside it, as a second live party nobody could see: the
- * campaign shows only its active party. Decided by agent 2026-11-21 (owner may
- * revisit): fold the members into the campaign's party, non-destructively. The
- * first case fails on the old merge.
- */
+// Owner decision 2026-11-22: imports preserve separate parties and their seats.
 
 const NOW = '2026-01-01T00:00:00.000Z';
 const stamp = { schemaVersion: 1, createdAt: NOW, updatedAt: NOW };
@@ -42,16 +36,21 @@ describe('a bundle party imported into a campaign with a party', () => {
     await db.partyMembers.put({ ...stamp, id: 'm-local', partyId: 'tp', linkedCharacterId: 'c1', isActivePlayer: true } as never);
   });
 
-  it("joins the campaign's party instead of becoming a second one", async () => {
+  it("keeps the imported party separate from the campaign’s existing party", async () => {
     const report = await mergeBundle(bundle(), { selectedEntityTypes: ALL, targetCampaignId: 'target' });
 
     expect(report.errors).toEqual([]);
-    expect(await db.parties.get('bp')).toBeUndefined();
+    expect((await db.parties.get('bp'))?.campaignId).toBe('target');
+    expect((await db.campaigns.get('target'))?.activePartyId).toBe('tp');
     const seats = await db.partyMembers.where('partyId').equals('tp').toArray();
-    expect(seats.map((m) => m.id).sort()).toEqual(['m-local', 'm-new', 'm-npc']);
-    // c1 was already seated: no second seat, and the local one is untouched.
-    expect(await db.partyMembers.get('m-dup')).toBeUndefined();
+    expect(seats.map((m) => m.id).sort()).toEqual(['m-local']);
+    const imported = await db.partyMembers.where('partyId').equals('bp').toArray();
+    expect(imported.map(m => m.id).sort()).toEqual(['m-dup', 'm-new', 'm-npc']);
+    // A character may have a seat in both parties; the local seat is untouched.
     expect((await db.partyMembers.get('m-local'))?.updatedAt).toBe(NOW);
+    await mergeBundle(bundle(), { selectedEntityTypes: ALL, targetCampaignId: 'target' });
+    expect(await db.parties.count()).toBe(2);
+    expect(await db.partyMembers.count()).toBe(4);
   });
 
   it('merges as before when the bundle party is already on the device', async () => {

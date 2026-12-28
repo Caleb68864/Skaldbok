@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react';
 import { useCampaignContext } from './CampaignContext';
 import { useToast } from '../../context/ToastContext';
 import { getAll as getAllCharacters } from '../../storage/repositories/characterRepository';
-import { createParty, addPartyMember, softDeletePartyMember } from '../../storage/repositories/partyRepository';
+import { createParty, addPartyMember, softDeletePartyMember, listPartiesByCampaign } from '../../storage/repositories/partyRepository';
 import { updateCampaign } from '../../storage/repositories/campaignRepository';
 import type { CharacterRecord } from '../../types/character';
-import type { PartyMember } from '../../types/party';
+import type { Party, PartyMember } from '../../types/party';
 import { cn } from '../../lib/utils';
 import { useModalBehaviour } from '../../hooks/useModalBehaviour';
 
@@ -39,9 +39,10 @@ export interface ManagePartyDrawerProps {
  * ```
  */
 export function ManagePartyDrawer({ onClose }: ManagePartyDrawerProps) {
-  const { activeCampaign, activeParty, refreshParty } = useCampaignContext();
+  const { activeCampaign, activeParty, refreshParty, setActiveCampaign } = useCampaignContext();
   const { showToast } = useToast();
   const [allCharacters, setAllCharacters] = useState<CharacterRecord[]>([]);
+  const [parties, setParties] = useState<Party[]>([]);
   const [saving, setSaving] = useState(false);
   // Above the `!activeCampaign` early return, not below it. Below, the hook is
   // called conditionally: the drawer can mount while the campaign context is
@@ -67,6 +68,21 @@ export function ManagePartyDrawer({ onClose }: ManagePartyDrawerProps) {
     return () => { mounted = false; };
   }, []);
 
+  useEffect(() => {
+    let mounted = true;
+    const campaignId = activeCampaign?.id;
+    setParties([]);
+    if (campaignId) {
+      listPartiesByCampaign(campaignId).then(rows => {
+        if (mounted) setParties(rows);
+      }).catch(error => {
+        if (mounted) showToast('Failed to load parties');
+        console.error('ManagePartyDrawer: party list failed', error);
+      });
+    }
+    return () => { mounted = false; };
+  }, [activeCampaign?.id, activeParty?.id, showToast]);
+
   if (!activeCampaign) return null;
 
   const members: PartyMember[] = activeParty?.members ?? [];
@@ -77,6 +93,23 @@ export function ManagePartyDrawer({ onClose }: ManagePartyDrawerProps) {
   const availableCharacters = allCharacters.filter(
     c => !memberCharacterIds.has(c.id) && c.systemId === activeCampaign.system,
   );
+
+  const handleSwitchParty = async (partyId: string) => {
+    if (saving || !parties.some(party => party.id === partyId)) return;
+    setSaving(true);
+    try {
+      await updateCampaign(activeCampaign.id, {
+        activePartyId: partyId,
+        activeCharacterMemberId: undefined,
+      });
+      await setActiveCampaign(activeCampaign.id);
+    } catch (error) {
+      showToast('Failed to switch party');
+      console.error('ManagePartyDrawer: party switch failed', error);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   /**
    * Adds a character to the party as a new member. Lazily creates a party for
@@ -176,6 +209,22 @@ export function ManagePartyDrawer({ onClose }: ManagePartyDrawerProps) {
             ✕
           </button>
         </div>
+
+        {parties.length > 1 && (
+          <label className="block mb-4">
+            <span className="block text-sm mb-1">Active party</span>
+            <select
+              value={activeParty?.id ?? ''}
+              disabled={saving}
+              onChange={event => { void handleSwitchParty(event.target.value); }}
+              className="w-full min-h-11 rounded-md bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] px-2"
+            >
+              {parties.map((party, index) => (
+                <option key={party.id} value={party.id}>{party.name || `Party ${index + 1}`}</option>
+              ))}
+            </select>
+          </label>
+        )}
 
         {/* Current members */}
         <h3 className="text-[var(--color-text-muted)] text-xs uppercase mb-2">
