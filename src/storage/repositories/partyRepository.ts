@@ -9,10 +9,9 @@ import { excludeDeleted, generateSoftDeleteTxId, onlyDeleted } from '../../utils
  * The party for a campaign, if one exists.
  *
  * @remarks
- * A campaign is *meant* to have at most one party, and every flow that makes one
- * creates it only when none exists. Two live parties are still reachable —
- * restore a party from Trash after a replacement was lazily created, or import a
- * bundle from another device — and the invariant is a convention, not an index.
+ * A campaign may have several parties: imports preserve the incoming party
+ * separately, and Manage Party lets the user select which one is active.
+ * Creation flows still create an initial party only when none exists.
  *
  * `preferPartyId` is what `campaignSchema.activePartyId` is for. That field was
  * written by **three real UI flows** (campaign creation, the Manage Party drawer,
@@ -59,8 +58,8 @@ export async function getPartyByCampaign(
  * A party row by id, tombstoned or not; `undefined` when there is none.
  *
  * @remarks
- * For the import's party fold, which asks only whether this device already
- * has the bundle's party.
+ * Identity lookup for callers that need a specific party rather than the
+ * campaign's currently active one.
  */
 export async function getPartyById(id: string): Promise<Party | undefined> {
   try {

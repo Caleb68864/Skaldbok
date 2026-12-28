@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, act, cleanup } from '@testing-library/react';
+import { render, act, cleanup, screen, fireEvent } from '@testing-library/react';
 import { ManagePartyDrawer } from './ManagePartyDrawer';
 import type { Campaign } from '../../types/campaign';
 
@@ -21,17 +21,24 @@ import type { Campaign } from '../../types/campaign';
  */
 
 let activeCampaign: Campaign | null = null;
+const { listParties, updateCampaign, switchCampaign, showToast } = vi.hoisted(() => ({
+  showToast: vi.fn(),
+  listParties: vi.fn(async () => [] as Array<{ id: string; name: string }>),
+  updateCampaign: vi.fn(async () => {}),
+  switchCampaign: vi.fn(async () => {}),
+}));
 
 vi.mock('./CampaignContext', () => ({
   useCampaignContext: () => ({
     activeCampaign,
     activeParty: null,
     refreshParty: async () => {},
+    setActiveCampaign: switchCampaign,
   }),
 }));
 
 vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({ showToast: () => {} }),
+  useToast: () => ({ showToast }),
 }));
 
 vi.mock('../../storage/repositories/characterRepository', () => ({
@@ -40,12 +47,13 @@ vi.mock('../../storage/repositories/characterRepository', () => ({
 
 vi.mock('../../storage/repositories/partyRepository', () => ({
   createParty: async () => ({ id: 'p1' }),
+  listPartiesByCampaign: listParties,
   addPartyMember: async () => {},
   softDeletePartyMember: async () => {},
 }));
 
 vi.mock('../../storage/repositories/campaignRepository', () => ({
-  updateCampaign: async () => {},
+  updateCampaign,
 }));
 
 function campaign(): Campaign {
@@ -58,12 +66,25 @@ function campaign(): Campaign {
 
 beforeEach(() => {
   activeCampaign = null;
+  vi.clearAllMocks();
+  listParties.mockResolvedValue([]);
 });
 
 // Testing Library only auto-cleans when Vitest globals are on, and they are not.
 afterEach(cleanup);
 
 describe('ManagePartyDrawer', () => {
+  it('makes a separately imported party selectable without merging its members', async () => {
+    activeCampaign = campaign();
+    listParties.mockResolvedValue([{ id: 'local', name: 'Local party' }, { id: 'imported', name: 'Imported party' }]);
+    await act(async () => { render(<ManagePartyDrawer onClose={() => {}} />); });
+    await act(async () => {
+      fireEvent.change(screen.getByRole('combobox', { name: 'Active party' }), { target: { value: 'imported' } });
+    });
+    expect(updateCampaign).toHaveBeenCalledWith('camp-1', { activePartyId: 'imported', activeCharacterMemberId: undefined });
+    expect(switchCampaign).toHaveBeenCalledWith('camp-1');
+  });
+
   it('survives the campaign arriving after the first render', async () => {
     // First render: context still loading, component returns null.
     const { rerender, container } = render(<ManagePartyDrawer onClose={() => {}} />);

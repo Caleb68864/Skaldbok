@@ -4366,3 +4366,14 @@ surfaces rather than concentrated in a model.
   - Decided by agent (owner may revisit): The `useRecapActions.print failed` log text was changed to `useRecapActions printing failed` because a static reader check mistook `.print` for property access; runtime behavior did not change.
 - Surfaces: Recap builder and privacy helpers, output and iframe print helper, `useRecapActions`, `RecapSheet`, `RecapLauncher`, `EndSessionModal`, and `SessionScreen`.
 - Watch: The queue reports Vitest-only verification. No browser behavior was checked; no button was pressed in the app; no real storage, print dialog, real share sheet, or Tab S9 behavior was checked; layout, tap sizes, and scrolling were not checked. `createIframeFrame` was not run in a browser and `SessionScreen` was not mounted. Spec 06 initially reported a persistent baseline `src/features/systems/cards/schema.test.ts` failure; integration gate 2 reports that reader test passing after its owner corrected a recap error-message false positive, and the final suite passed. The project-wide premise that there are no network calls in `src/` is false: `src/features/travellerBriefing/worldData.ts` calls `fetch`; recap sources are checked clean, and other source files were outside this queue. No outstanding “Needs from others” item remains in the final integration report.
+
+
+## 2026-11-22 — Owner: imported parties stay separate
+
+- Supersedes the wave-6 automatic party fold. Imported parties retain their own
+  identity and seats, including a character already seated in another party.
+- Existing active party stays selected; Manage Party lists all live parties and
+  allows selecting the imported party. Selecting another party clears the old
+  party's active-character seat. Backups with the same ids remain idempotent.
+- No data migration or attempt to undo past folds. 82 import/drawer tests passed;
+  TypeScript and targeted ESLint checks passed.

@@ -114,3 +114,7 @@ state, which is safe. Resume command is unchanged (see above).
 ## 2026-12-28 review of the 12-21 merges (blitz)
 - Markdown share paths (`exportSessionMarkdown`, `exportSessionBundle`, `exportNote`, `copyNoteAsMarkdown`, `exportAllNotes`) built their link-redaction list from live notes only, so a link in a shared note to a *deleted* private note kept the private title (the JSON bundle path was fixed in #17 but these were not). They now read deleted notes too, and a deleted shared note no longer vouches for a title. Test: `redactPrivateLinks.test.ts`.
 - Checked and fine: #17 bundle redaction (`setExtraPrivateNotes` is keyed on the same contents object the collectors return and `serializeBundle` receives), array-shape guards in `bundleParser`, #19 bundled-system skip (non-destructive), #19 modal stack, #19 `makeChange` (refuses rather than loses value), #20 `refreshParty`.
+
+## 2026-12-28 salvage: separate imported parties
+- Brought over from `salvage/2026-11-22` (owner decision 2026-11-22, recorded in `docs/decisions.md`): an import no longer folds the bundle's party into the campaign's; it is kept as its own party and Manage Party gets an Active party selector. Non-destructive: nothing local is changed, same-id re-imports stay idempotent. Merge-engine change was re-applied on top of #19 (the bundled-systems skip is kept).
+
