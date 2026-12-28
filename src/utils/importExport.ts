@@ -156,7 +156,8 @@ export async function importCharacter(file: File): Promise<ImportResult> {
   character = sanitizeCharacterStrings(character);
 
   // Assign new id if duplicate
-  const existing = await characterRepository.getById(character.id);
+  // Deleted rows count: saving over one would replace a newer copy waiting in Trash.
+  const existing = await characterRepository.getById(character.id, { includeDeleted: true });
   if (existing) {
     character = { ...character, id: generateId() };
   }

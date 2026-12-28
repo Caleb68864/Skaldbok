@@ -111,4 +111,25 @@ describe('NoteEditorScreen moving between notes', () => {
     expect(screen.getByDisplayValue('Alpha typing')).toBeTruthy();
     stable.campaign = original;
   });
+
+  it('shows note A again when the user returns to it before note B has finished loading', async () => {
+    function Hop() {
+      const navigate = useNavigate();
+      return (<>
+        <button onClick={() => navigate('/note/b/edit')}>to b</button>
+        <button onClick={() => navigate('/note/a/edit')}>to a</button>
+      </>);
+    }
+    render(
+      <MemoryRouter initialEntries={['/note/a/edit']}>
+        <Hop />
+        <Routes><Route path="/note/:id/edit" element={<NoteEditorScreen />} /></Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByDisplayValue('Alpha');
+    // Two separate renders with no awaiting between them: B's read is still in flight.
+    fireEvent.click(screen.getByText('to b'));
+    fireEvent.click(screen.getByText('to a'));
+    expect(await screen.findByDisplayValue('Alpha')).toBeTruthy();
+  });
 });

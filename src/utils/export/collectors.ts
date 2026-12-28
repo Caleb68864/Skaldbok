@@ -616,6 +616,15 @@ export async function collectCampaignBundle(campaignId: string): Promise<Collect
         + `they would have been rejected on import. Missing: ${closed.missingEndpoints.join(', ')}`,
       );
     }
+    // Private notes the bundle does not carry (in Trash, or failing validation)
+    // can still be linked from a kept note, or own rows that were collected.
+    const keptNoteIds = new Set(notes.map((note) => note.id));
+    const redactionNotes = await getNotesForRedaction(campaignId);
+    setExtraPrivateNotes(
+      closed.contents,
+      redactionNotes.filter((note) => note.visibility === 'private' && !keptNoteIds.has(note.id)).map(({ id, title }) => ({ id, title })),
+      redactionNotes.filter((note) => note.visibility !== 'private' && note.deletedAt === undefined).map(({ title }) => ({ title })),
+    );
     return { success: true, contents: closed.contents };
   } catch (err) {
     console.error('[collectors] collectCampaignBundle error', err);

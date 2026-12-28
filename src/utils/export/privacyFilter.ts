@@ -129,6 +129,9 @@ export function applyPrivacyFilter(
   const privateNotesInBundle = (contents.notes ?? []).filter((note) => note.visibility === 'private');
   const excluded = new Map<string, string | null>();
   for (const note of privateNotesInBundle) excluded.set(note.id, NOTE_ENTITY_TYPE);
+  // Private notes outside the bundle (trashed, damaged, or simply not collected)
+  // still own rows that may have been collected: photos, links, graph nodes.
+  for (const note of extraPrivateNotes) excluded.set(note.id, NOTE_ENTITY_TYPE);
   if (excluded.size === 0 && extraPrivateNotes.length === 0) return contents;
 
   const collections = bundleCollections(contents);

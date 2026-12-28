@@ -117,9 +117,11 @@ export function useAutosave(
   // captured here will go stale.
   useEffect(() => {
     const { unregister } = registerFlush(async () => {
-      if (pendingRef.current) {
-        await saveFn(pendingRef.current);
-        pendingRef.current = null;
+      const record = pendingRef.current;
+      if (record) {
+        await saveFn(record);
+        // A change that arrived during the save stays pending.
+        if (pendingRef.current === record) pendingRef.current = null;
       }
     });
     return unregister;

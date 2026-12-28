@@ -265,6 +265,23 @@ describe('useAutosave flush-bus registration', () => {
     expect(saveFn).toHaveBeenCalledTimes(1);
   });
 
+  it('flushAll keeps an edit that arrives while its write is in flight', async () => {
+    const slow = deferred<void>();
+    const saveFn = vi.fn(async (_record: CharacterRecord) => {});
+    saveFn.mockImplementationOnce(() => slow.promise);
+    const { rerender, unmount } = renderHook(({ c }) => useAutosave(c, saveFn), {
+      initialProps: { c: characterNamed('a') },
+    });
+    rerender({ c: characterNamed('first') });
+    let flushed!: Promise<void>;
+    act(() => { flushed = flushAll(); });
+    rerender({ c: characterNamed('second') });
+    await act(async () => { slow.resolve(); await flushed; });
+    // The newer edit was not cleared by the older flush: the unmount flush writes it.
+    await act(async () => { unmount(); });
+    expect(saveFn.mock.calls.map(call => (call[0] as { name: string }).name)).toContain('second');
+  });
+
   it('unregisters on unmount so a later flushAll cannot resurrect the record', async () => {
     const saveFn = saveSpy();
     const { rerender, unmount } = renderHook(({ c }) => useAutosave(c, saveFn), {
