@@ -273,7 +273,7 @@ describe('useAutosave flush-bus registration', () => {
       initialProps: { c: characterNamed('a') },
     });
     rerender({ c: characterNamed('first') });
-    let flushed!: Promise<void>;
+    let flushed!: Promise<unknown>;
     act(() => { flushed = flushAll(); });
     rerender({ c: characterNamed('second') });
     await act(async () => { slow.resolve(); await flushed; });
