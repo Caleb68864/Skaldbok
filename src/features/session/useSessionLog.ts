@@ -152,6 +152,10 @@ export function useSessionLog() {
   const currencyLabelRef = useRef(getEngine(system ?? undefined).currency.label);
   currencyLabelRef.current = getEngine(system ?? undefined).currency.label;
   const coinBuffer = useRef<CoinBuffer>({ character: '', changes: {}, session: null, timer: null });
+  const coinRetry = useRef<CoinBuffer[]>([]);
+  const coinRetryAttempts = useRef(0);
+  const unmounted = useRef(false);
+  const coinRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resourceBuffer = useRef<ResourceBuffer>({ character: '', resource: '', startValue: 0, currentValue: 0, maxValue: 0, accumulates: false, session: null, timer: null });
 
   /**
@@ -434,34 +438,67 @@ export function useSessionLog() {
    * A no-op when the buffer is empty.
    */
   const flushCoinBuffer = useCallback(async () => {
-    const buf = coinBuffer.current;
-    if (!buf.character || Object.keys(buf.changes).length === 0) return;
-    const parts = Object.values(buf.changes)
-      .filter(entry => entry.delta !== 0)
-      .map(entry => `${entry.delta > 0 ? '+' : ''}${entry.delta}${entry.abbr}`);
-    // Empty the buffer before the write (as the resource buffer does): a coin change
-    // arriving during the await belongs to the next batch instead of being wiped.
-    if (buf.timer !== null) clearTimeout(buf.timer);
-    coinBuffer.current = { character: '', changes: {}, session: null, timer: null };
-    if (parts.length > 0) {
+    const writeBatch = async (buf: CoinBuffer) => {
+      const parts = Object.values(buf.changes)
+        .filter(entry => entry.delta !== 0)
+        .map(entry => `${entry.delta > 0 ? '+' : ''}${entry.delta}${entry.abbr}`);
+      if (parts.length === 0) return;
       // "Coins" is Dragonbane's word for the purse; Traveller's is "Credits".
       const purse = currencyLabelRef.current;
+      await logToSession(`${buf.character}: ${purse} ${parts.join(' ')}`, 'generic', {}, { session: buf.session });
+    };
+    const scheduleRetry = () => {
+      // Bounded, and never after unmount: a lasting error must not loop forever.
+      if (coinRetryTimer.current !== null || unmounted.current || coinRetryAttempts.current >= 5) return;
+      coinRetryAttempts.current++;
+      coinRetryTimer.current = setTimeout(() => {
+        coinRetryTimer.current = null;
+        flushCoinBuffer().catch(error => console.error('useSessionLog: coin flush failed', error));
+      }, 3000);
+    };
+
+    let firstError: unknown = null;
+    // Batches whose write failed earlier for a character other than the one then
+    // buffered: try them again, keeping any that fail.
+    const queued = coinRetry.current;
+    coinRetry.current = [];
+    for (const batch of queued) {
       try {
-        await logToSession(`${buf.character}: ${purse} ${parts.join(' ')}`, 'generic', {}, { session: buf.session });
+        await writeBatch(batch);
       } catch (error) {
-        // The write failed: put the changes back so the next flush retries them
-        // instead of silently losing them.
+        coinRetry.current.push(batch);
+        firstError ??= error;
+      }
+    }
+
+    const buf = coinBuffer.current;
+    if (buf.character && Object.keys(buf.changes).length > 0) {
+      // Empty the buffer before the write (as the resource buffer does): a coin change
+      // arriving during the await belongs to the next batch instead of being wiped.
+      if (buf.timer !== null) clearTimeout(buf.timer);
+      coinBuffer.current = { character: '', changes: {}, session: null, timer: null };
+      try {
+        await writeBatch(buf);
+      } catch (error) {
+        // The write failed: keep the changes so a later flush retries them instead
+        // of silently losing them. The same character folds back into the live
+        // buffer; another character's batch waits in the retry queue.
         const next = coinBuffer.current;
-        if (!next.character || next.character === buf.character) {
+        if (!next.character || (next.character === buf.character && next.session?.id === buf.session?.id)) {
           next.character = buf.character;
           next.session = next.session ?? buf.session;
           for (const [coin, entry] of Object.entries(buf.changes)) {
             next.changes[coin] = { delta: (next.changes[coin]?.delta ?? 0) + entry.delta, abbr: entry.abbr };
           }
+        } else {
+          coinRetry.current.push({ ...buf, timer: null });
         }
-        throw error;
+        firstError ??= error;
       }
     }
+    if (coinRetry.current.length > 0 || (coinBuffer.current.character && coinBuffer.current.timer === null)) scheduleRetry();
+    if (firstError === null) coinRetryAttempts.current = 0;
+    if (firstError !== null) throw firstError;
   }, [logToSession]);
 
   /**
@@ -493,7 +530,8 @@ export function useSessionLog() {
     abbr?: string,
   ) => {
     // If the character changes, flush previous buffer first
-    if (coinBuffer.current.character && coinBuffer.current.character !== characterName) {
+    const open = coinBuffer.current;
+    if (open.character && (open.character !== characterName || (open.session && activeSession && open.session.id !== activeSession.id))) {
       flushCoinBuffer().catch(error => console.error('useSessionLog: coin flush failed', error));
     }
     // Read after the flush, which swaps in a fresh buffer.
@@ -501,7 +539,7 @@ export function useSessionLog() {
     // Accumulate
     buf.character = characterName;
     // Remember the session so a flush after it ends still writes the entry.
-    buf.session = activeSession;
+    buf.session = buf.session ?? activeSession;
     const suffix = abbr ?? LEGACY_COIN_ABBREVIATIONS[coinType] ?? coinType;
     buf.changes[coinType] = {
       delta: (buf.changes[coinType]?.delta ?? 0) + delta,
@@ -566,7 +604,7 @@ export function useSessionLog() {
   // Flush buffers when session ends
   useEffect(() => {
     if (!activeSession) {
-      flushCoinBuffer();
+      flushCoinBuffer().catch(error => console.error('useSessionLog: coin flush failed', error));
       flushResourceBuffer();
     }
   }, [activeSession, flushCoinBuffer, flushResourceBuffer]);
@@ -583,10 +621,14 @@ export function useSessionLog() {
   const flushRef = useRef({ flushCoinBuffer, flushResourceBuffer });
   flushRef.current = { flushCoinBuffer, flushResourceBuffer };
   useEffect(() => {
+    unmounted.current = false;
     return () => {
       const coinBuf = coinBuffer.current;
       if (coinBuf.timer !== null) clearTimeout(coinBuf.timer);
-      flushRef.current.flushCoinBuffer();
+      unmounted.current = true;
+      if (coinRetryTimer.current !== null) clearTimeout(coinRetryTimer.current);
+      coinRetryTimer.current = null;
+      flushRef.current.flushCoinBuffer().catch(error => console.error('useSessionLog: coin flush failed', error));
       const resBuf = resourceBuffer.current;
       if (resBuf.timer !== null) clearTimeout(resBuf.timer);
       flushRef.current.flushResourceBuffer();

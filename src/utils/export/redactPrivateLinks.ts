@@ -108,10 +108,15 @@ export function redactPrivateLinks<T>(doc: T, targets: PrivateLinkTargets): T {
  */
 export function redactNotesForShare<T extends { id: string; title?: string; body?: unknown; visibility?: string }>(
   notes: T[],
-  campaignNotes: ReadonlyArray<{ id: string; title?: string; visibility?: string }>,
+  campaignNotes: ReadonlyArray<{ id: string; title?: string; visibility?: string; deletedAt?: string }>,
 ): T[] {
+  // Private notes count even when deleted (they can be restored from Trash, and a
+  // kept note may still link one); only live non-private notes can vouch for a title.
   const privateNotes = campaignNotes.filter((n) => n.visibility === 'private');
-  const targets = privateLinkTargets(privateNotes, campaignNotes.filter((n) => n.visibility !== 'private'));
+  const targets = privateLinkTargets(
+    privateNotes,
+    campaignNotes.filter((n) => n.visibility !== 'private' && n.deletedAt === undefined),
+  );
   return notes.map((note) => {
     const body = redactPrivateLinks(note.body, targets);
     return body === note.body ? note : { ...note, body };

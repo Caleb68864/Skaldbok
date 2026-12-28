@@ -77,4 +77,22 @@ describe('NoteEditorScreen moving between notes', () => {
     expect(screen.queryByRole('button', { name: 'Quote' })).toBeNull();
     stable.appState.settings = { customTags: {} };
   });
+
+  it('keeps unsaved typing when the campaign object is replaced by a refresh of the same campaign', async () => {
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/note/a/edit']}>
+        <Routes><Route path="/note/:id/edit" element={<NoteEditorScreen />} /></Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(await screen.findByDisplayValue('Alpha'), { target: { value: 'Alpha typing' } });
+    // "Set mine" re-reads the campaign: same id, new object.
+    stable.campaign = { ...stable.campaign, activeCampaign: { ...stable.campaign.activeCampaign } };
+    rerender(
+      <MemoryRouter initialEntries={['/note/a/edit']}>
+        <Routes><Route path="/note/:id/edit" element={<NoteEditorScreen />} /></Routes>
+      </MemoryRouter>,
+    );
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(screen.getByDisplayValue('Alpha typing')).toBeTruthy();
+  });
 });
