@@ -2,6 +2,7 @@ import { readTextFile } from './import/readTextFile';
 import { migrateCharacter } from './migrations';
 import * as characterRepository from '../storage/repositories/characterRepository';
 import { generateId } from './ids';
+import { generateSoftDeleteTxId } from './softDelete';
 import { nowISO } from './dates';
 import { BUNDLED_SYSTEMS } from '../systems/registry';
 import type { CharacterRecord } from '../types/character';
@@ -195,13 +196,20 @@ export async function importCharacter(file: File): Promise<ImportResult> {
     warning = `Unknown system "${character.systemId}". The character was imported but may not display correctly.`;
   }
 
+  let copiedPortraitId: string | undefined;
   try {
     if (sourcePortraitId) {
-      const copied = await portraitRepository.copyPortrait(sourcePortraitId, character.id);
-      if (copied) character = { ...character, portraitId: copied };
+      copiedPortraitId = await portraitRepository.copyPortrait(sourcePortraitId, character.id);
+      if (copiedPortraitId) character = { ...character, portraitId: copiedPortraitId };
     }
     await characterRepository.save(character);
   } catch (e) {
+    // The character was not saved: do not leave its portrait copy behind.
+    if (copiedPortraitId) {
+      await portraitRepository
+        .softDeletePortrait(copiedPortraitId, generateSoftDeleteTxId(), nowISO())
+        .catch(() => {});
+    }
     return { success: false, error: `Failed to save imported character: ${String(e)}` };
   }
 

@@ -505,7 +505,7 @@ export function useExportActions() {
         ? 0
         : (result.contents.notes ?? []).filter((note) => note.visibility === 'private').length;
       if (privateCount > 0) leftOut.push(`${privateCount} private note${privateCount === 1 ? '' : 's'}`);
-      for (const { label, count } of result.omitted ?? []) leftOut.push(`${count} unreadable ${label}`);
+      for (const { label, singular, count } of result.omitted ?? []) leftOut.push(`${count} unreadable ${count === 1 ? singular : label}`);
       if (leftOut.length === 0) {
         void updateSettings({ lastBackupAt: nowISO(), lastPartialBackupAt: undefined, lastPartialBackupReason: undefined });
         showToast('Campaign exported');

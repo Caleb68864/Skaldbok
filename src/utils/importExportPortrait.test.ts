@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as characterRepository from '../storage/repositories/characterRepository';
 import { db } from '../storage/db/client';
 import { createBlankCharacter } from '../features/characters/characterMappers';
 import { characterExportJson, importCharacter } from './importExport';
@@ -48,5 +49,18 @@ describe('library character export and import with a stored portrait', () => {
     expect(copy.portraitId).not.toBe(portraitId);
     expect(await getPortrait(portraitId)).toBeDefined();
     expect((await getPortrait(copy.portraitId!))?.characterId).toBe(copy.id);
+  });
+
+  it('leaves no portrait copy behind when the character could not be saved', async () => {
+    const original = { ...createBlankCharacter('classic-fantasy'), id: 'char-1', name: 'Hero' };
+    const portraitId = await savePortrait('char-1', new Blob([PNG], { type: 'image/png' }));
+    const file = new File([JSON.stringify({ ...original, portraitId })], 'old.json', { type: 'application/json' });
+    const save = vi.spyOn(characterRepository, 'save').mockRejectedValueOnce(new Error('disk full'));
+
+    const result = await importCharacter(file);
+
+    expect(result.success).toBe(false);
+    expect((await db.portraits.toArray()).filter((row) => !row.deletedAt)).toHaveLength(1);
+    save.mockRestore();
   });
 });

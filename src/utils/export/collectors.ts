@@ -44,7 +44,7 @@ export type CollectorResult =
        * Live rows the collector could not read (they fail validation) and so left out.
        * Only the campaign scope reports it; a backup with any is not a full backup.
        */
-      omitted?: Array<{ label: string; count: number }>;
+      omitted?: Array<{ label: string; singular: string; count: number }>;
     }
   // There was a `partialContents?: Partial<BundleContents>` here — the mirror
   // of `bundleParser`'s `partialBundle` and worse: a receiver with no sender
@@ -638,7 +638,7 @@ export async function collectCampaignBundle(campaignId: string): Promise<Collect
       redactionNotes.filter((note) => note.visibility === 'private' && !keptNoteIds.has(note.id)).map(({ id, title }) => ({ id, title })),
       redactionNotes.filter((note) => note.visibility !== 'private' && note.deletedAt === undefined).map(({ title }) => ({ title })),
     );
-    const omitted = await countUnreadableRows(campaignId, allCharacterIdsOf(closed.contents));
+    const omitted = await countUnreadableRows(campaignId, allCharacterIdsOf(closed.contents), collectBundleEntityIds(closed.contents));
     return { success: true, contents: closed.contents, ...(omitted.length > 0 ? { omitted } : {}) };
   } catch (err) {
     console.error('[collectors] collectCampaignBundle error', err);

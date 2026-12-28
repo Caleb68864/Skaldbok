@@ -303,7 +303,10 @@ export async function getPartyLabels(campaignId: string): Promise<{ labels: Map<
     const rows = await db.parties.where('campaignId').equals(campaignId).toArray();
     const labels = new Map<string, PartyLabel>();
     rows.forEach((row, index) => {
-      labels.set(row.id, { name: row.name?.trim() || `Party ${index + 1}`, removed: Boolean(row.deletedAt) });
+      labels.set(row.id, {
+        name: (typeof row.name === 'string' && row.name.trim()) || `Party ${index + 1}`,
+        removed: Boolean(row.deletedAt),
+      });
     });
     return { labels, total: rows.length };
   } catch (e) {

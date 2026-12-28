@@ -104,7 +104,7 @@ describe('BackupReminderBanner', () => {
   it('does not offer a one-tap export', () => {
     // Deliberate, and worth pinning so it is not "improved" later.
     // `exportCampaign(id, includePrivate = false)` excludes private notes by
-    // default and stamps `lastBackupAt` regardless, so a button here would
+    // default and records a partial export, so a button here would
     // produce a partial copy and then report the campaign as safe.
     render(<BackupReminderBanner />);
     const buttons = screen.getAllByRole('button');

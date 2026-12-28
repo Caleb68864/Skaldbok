@@ -111,7 +111,7 @@ describe('lastBackupAt is only written when a file actually left the device', ()
     vi.mocked(collectors.collectCampaignBundle).mockResolvedValueOnce({
       success: true,
       contents: {} as never,
-      omitted: [{ label: 'notes', count: 2 }],
+      omitted: [{ label: 'notes', singular: 'note', count: 2 }],
     });
     const { result } = renderHook(() => useExportActions());
     await act(async () => { await result.current.exportCampaign('camp-1'); });
@@ -132,5 +132,15 @@ describe('lastBackupAt is only written when a file actually left the device', ()
     expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
       lastBackupAt: expect.any(String), lastPartialBackupAt: undefined,
     }));
+  });
+
+  it('uses the singular for one unreadable row', async () => {
+    deliverBundle.mockResolvedValue('downloaded');
+    vi.mocked(collectors.collectCampaignBundle).mockResolvedValueOnce({
+      success: true, contents: {} as never, omitted: [{ label: 'party members', singular: 'party member', count: 1 }],
+    });
+    const { result } = renderHook(() => useExportActions());
+    await act(async () => { await result.current.exportCampaign('camp-1'); });
+    expect((updateSettings.mock.calls[0]![0] as Record<string, unknown>).lastPartialBackupReason).toBe('1 unreadable party member');
   });
 });

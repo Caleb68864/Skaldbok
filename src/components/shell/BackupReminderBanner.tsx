@@ -24,7 +24,7 @@ import { classifyBackup, describeBackup } from '../../config/defaults/backup';
  *
  * The obvious next step — a "Back up now" button — is the wrong one here, and
  * not for a small reason. `exportCampaign(id, includePrivate = false)` defaults
- * to *excluding private notes*, and it stamps `lastBackupAt` either way. A
+ * to *excluding private notes*, and such an export is recorded as partial. A
  * one-tap export from a banner would therefore produce a partial copy and then
  * report the campaign as backed up, which is the exact shape the second scan
  * spent four findings on: an incomplete backup, marked successful, certified by
@@ -58,7 +58,9 @@ export function BackupReminderBanner() {
   if (backup.state === 'fresh') return null;
 
   const detail = backup.state === 'never'
-    ? 'This campaign has never been exported from this device.'
+    ? (settings.lastPartialBackupAt
+      ? 'This campaign has no full backup from this device.'
+      : 'This campaign has never been exported from this device.')
     : `${describeBackup(backup)} — longer than ${reminderDays} days.`;
 
   return (
