@@ -77,4 +77,15 @@ describe('useSessionLog coin buffer', () => {
     expect(saved.some(t => t.includes('Eira') && t.includes('-5g'))).toBe(true);
     expect(saved.some(t => t.includes('Jace') && t.includes('+20'))).toBe(true);
   });
+
+  it('test_05_a_lasting_write_error_stops_retrying', async () => {
+    createSessionLogNote.mockRejectedValue(new Error('quota'));
+    const { result } = renderHook(() => useSessionLog());
+    act(() => { result.current.logCoinChange('Eira', 'gold', -5); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(120000); });
+    const calls = createSessionLogNote.mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(120000); });
+    expect(createSessionLogNote.mock.calls.length).toBe(calls);
+    expect(calls).toBeLessThanOrEqual(7);
+  });
 });

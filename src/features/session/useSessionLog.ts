@@ -153,6 +153,8 @@ export function useSessionLog() {
   currencyLabelRef.current = getEngine(system ?? undefined).currency.label;
   const coinBuffer = useRef<CoinBuffer>({ character: '', changes: {}, session: null, timer: null });
   const coinRetry = useRef<CoinBuffer[]>([]);
+  const coinRetryAttempts = useRef(0);
+  const unmounted = useRef(false);
   const coinRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resourceBuffer = useRef<ResourceBuffer>({ character: '', resource: '', startValue: 0, currentValue: 0, maxValue: 0, accumulates: false, session: null, timer: null });
 
@@ -446,7 +448,9 @@ export function useSessionLog() {
       await logToSession(`${buf.character}: ${purse} ${parts.join(' ')}`, 'generic', {}, { session: buf.session });
     };
     const scheduleRetry = () => {
-      if (coinRetryTimer.current !== null) return;
+      // Bounded, and never after unmount: a lasting error must not loop forever.
+      if (coinRetryTimer.current !== null || unmounted.current || coinRetryAttempts.current >= 5) return;
+      coinRetryAttempts.current++;
       coinRetryTimer.current = setTimeout(() => {
         coinRetryTimer.current = null;
         flushCoinBuffer().catch(error => console.error('useSessionLog: coin flush failed', error));
@@ -480,7 +484,7 @@ export function useSessionLog() {
         // of silently losing them. The same character folds back into the live
         // buffer; another character's batch waits in the retry queue.
         const next = coinBuffer.current;
-        if (!next.character || next.character === buf.character) {
+        if (!next.character || (next.character === buf.character && next.session?.id === buf.session?.id)) {
           next.character = buf.character;
           next.session = next.session ?? buf.session;
           for (const [coin, entry] of Object.entries(buf.changes)) {
@@ -493,6 +497,7 @@ export function useSessionLog() {
       }
     }
     if (coinRetry.current.length > 0 || (coinBuffer.current.character && coinBuffer.current.timer === null)) scheduleRetry();
+    if (firstError === null) coinRetryAttempts.current = 0;
     if (firstError !== null) throw firstError;
   }, [logToSession]);
 
@@ -525,7 +530,8 @@ export function useSessionLog() {
     abbr?: string,
   ) => {
     // If the character changes, flush previous buffer first
-    if (coinBuffer.current.character && coinBuffer.current.character !== characterName) {
+    const open = coinBuffer.current;
+    if (open.character && (open.character !== characterName || (open.session && activeSession && open.session.id !== activeSession.id))) {
       flushCoinBuffer().catch(error => console.error('useSessionLog: coin flush failed', error));
     }
     // Read after the flush, which swaps in a fresh buffer.
@@ -533,7 +539,7 @@ export function useSessionLog() {
     // Accumulate
     buf.character = characterName;
     // Remember the session so a flush after it ends still writes the entry.
-    buf.session = activeSession;
+    buf.session = buf.session ?? activeSession;
     const suffix = abbr ?? LEGACY_COIN_ABBREVIATIONS[coinType] ?? coinType;
     buf.changes[coinType] = {
       delta: (buf.changes[coinType]?.delta ?? 0) + delta,
@@ -598,7 +604,7 @@ export function useSessionLog() {
   // Flush buffers when session ends
   useEffect(() => {
     if (!activeSession) {
-      flushCoinBuffer();
+      flushCoinBuffer().catch(error => console.error('useSessionLog: coin flush failed', error));
       flushResourceBuffer();
     }
   }, [activeSession, flushCoinBuffer, flushResourceBuffer]);
@@ -615,9 +621,11 @@ export function useSessionLog() {
   const flushRef = useRef({ flushCoinBuffer, flushResourceBuffer });
   flushRef.current = { flushCoinBuffer, flushResourceBuffer };
   useEffect(() => {
+    unmounted.current = false;
     return () => {
       const coinBuf = coinBuffer.current;
       if (coinBuf.timer !== null) clearTimeout(coinBuf.timer);
+      unmounted.current = true;
       if (coinRetryTimer.current !== null) clearTimeout(coinRetryTimer.current);
       coinRetryTimer.current = null;
       flushRef.current.flushCoinBuffer().catch(error => console.error('useSessionLog: coin flush failed', error));
