@@ -122,4 +122,17 @@ describe('private links in partial bundles', () => {
     expect(json).not.toContain('att-p');
     expect(json).not.toContain('"id": "P"');
   });
+
+  it('test_09_campaign_collector_reports_rows_it_could_not_read', async () => {
+    await db.notes.update('N', { createdAt: 12345 } as never);
+    await db.notes.update('O', { updatedAt: 1 } as never);
+    const result = await collectCampaignBundle(CAMPAIGN_ID);
+    if (!result.success) throw new Error(result.error);
+    expect(result.omitted).toEqual([{ label: 'notes', count: 2 }]);
+    await db.notes.update('N', { createdAt: '2026-01-01T00:00:00.000Z' } as never);
+    await db.notes.update('O', { updatedAt: '2026-01-01T00:00:00.000Z' } as never);
+    const clean = await collectCampaignBundle(CAMPAIGN_ID);
+    if (!clean.success) throw new Error(clean.error);
+    expect(clean.omitted).toBeUndefined();
+  });
 });

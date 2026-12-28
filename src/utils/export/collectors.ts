@@ -1,3 +1,4 @@
+import { countUnreadableRows } from '../../storage/repositories/unreadableRows';
 import { getPortraitsForCharacters } from '../../storage/repositories/portraitRepository';
 import type { BundleContents } from '../../types/bundle';
 import type { CharacterRecord } from '../../types/character';
@@ -36,11 +37,23 @@ import { setExtraPrivateNotes } from './privacyFilter';
  * Result of a scope collection operation.
  */
 export type CollectorResult =
-  | { success: true; contents: BundleContents }
+  | {
+      success: true;
+      contents: BundleContents;
+      /**
+       * Live rows the collector could not read (they fail validation) and so left out.
+       * Only the campaign scope reports it; a backup with any is not a full backup.
+       */
+      omitted?: Array<{ label: string; count: number }>;
+    }
   // There was a `partialContents?: Partial<BundleContents>` here — the mirror
   // of `bundleParser`'s `partialBundle` and worse: a receiver with no sender
   // *and* no reader. None of this file's failure returns ever set it.
   | { success: false; error: string };
+
+function allCharacterIdsOf(contents: BundleContents): string[] {
+  return (contents.characters ?? []).map((character) => (character as { id: string }).id);
+}
 
 /**
  * Collects all entity links for a given entity ID (both directions, all relationship types).
@@ -625,7 +638,8 @@ export async function collectCampaignBundle(campaignId: string): Promise<Collect
       redactionNotes.filter((note) => note.visibility === 'private' && !keptNoteIds.has(note.id)).map(({ id, title }) => ({ id, title })),
       redactionNotes.filter((note) => note.visibility !== 'private' && note.deletedAt === undefined).map(({ title }) => ({ title })),
     );
-    return { success: true, contents: closed.contents };
+    const omitted = await countUnreadableRows(campaignId, allCharacterIdsOf(closed.contents));
+    return { success: true, contents: closed.contents, ...(omitted.length > 0 ? { omitted } : {}) };
   } catch (err) {
     console.error('[collectors] collectCampaignBundle error', err);
     return { success: false, error: String(err) };

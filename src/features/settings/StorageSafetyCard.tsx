@@ -96,6 +96,12 @@ export function StorageSafetyCard() {
           {describeBackup(backup)}
           {backup.state === 'stale' && ` — longer than ${reminderDays} days.`}
         </p>
+        {settings.lastPartialBackupAt && (
+          <p className="m-0 mt-1 text-[length:var(--font-size-sm)] text-[var(--color-danger)]">
+            The latest export was not a full backup: it left out{' '}
+            {settings.lastPartialBackupReason ?? 'some data'}.
+          </p>
+        )}
         <p className="m-0 mt-1 text-[length:var(--font-size-sm)] text-[var(--color-text-muted)]">
           {/* Said plainly on purpose: there is no cloud copy, and a user who
               assumes there is one will not export until it is too late. */}

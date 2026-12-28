@@ -67,7 +67,9 @@ export function BackupReminderBanner() {
       className="flex items-start gap-[var(--space-sm)] border-b border-[var(--color-warning)] bg-[var(--color-surface-raised)] px-[var(--space-md)] py-[var(--space-sm)]"
     >
       <p className="m-0 flex-1 text-[length:var(--font-size-sm)] text-[var(--color-warning)]">
-        {detail} A campaign export is the only copy that survives this device —
+        {detail}
+        {settings.lastPartialBackupAt && ` Your latest export was partial: it left out ${settings.lastPartialBackupReason ?? 'some data'}.`}
+        {' '}A campaign export is the only copy that survives this device —
         make one from the menu, under Export Campaign.
       </p>
       <button

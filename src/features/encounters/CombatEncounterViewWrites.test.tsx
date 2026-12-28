@@ -13,6 +13,9 @@ import type { Encounter } from '../../types/encounter';
 
 const repo = vi.hoisted(() => ({
   update: vi.fn(),
+  advanceCombatRound: vi.fn(),
+  addCombatEvent: vi.fn(),
+  patchParticipantState: vi.fn(),
   getById: vi.fn(),
   updateParticipant: vi.fn(),
   addRepresentedParticipants: vi.fn(),
@@ -62,7 +65,7 @@ afterEach(() => {
 
 describe('CombatEncounterView writes', () => {
   it('says so when the next round could not be saved', async () => {
-    repo.update.mockRejectedValue(new Error('disk full'));
+    repo.advanceCombatRound.mockRejectedValue(new Error('disk full'));
     render(<CombatEncounterView encounter={encounter} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /next round/i }));
 
@@ -72,7 +75,7 @@ describe('CombatEncounterView writes', () => {
   });
 
   it('says so when the encounter is gone', async () => {
-    repo.update.mockResolvedValue(undefined);
+    repo.advanceCombatRound.mockResolvedValue(undefined);
     render(<CombatEncounterView encounter={encounter} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /next round/i }));
 
@@ -80,7 +83,7 @@ describe('CombatEncounterView writes', () => {
   });
 
   it('keeps an event description that could not be saved', async () => {
-    repo.update.mockRejectedValue(new Error('disk full'));
+    repo.addCombatEvent.mockRejectedValue(new Error('disk full'));
     render(<CombatEncounterView encounter={encounter} onClose={vi.fn()} />);
     const input = screen.getByLabelText('Event description') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Goblin flees' } });
@@ -91,7 +94,7 @@ describe('CombatEncounterView writes', () => {
   });
 
   it('clears the description once the event is saved', async () => {
-    repo.update.mockResolvedValue(encounter);
+    repo.addCombatEvent.mockResolvedValue(encounter);
     render(<CombatEncounterView encounter={encounter} onClose={vi.fn()} />);
     const input = screen.getByLabelText('Event description') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Goblin flees' } });

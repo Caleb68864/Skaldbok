@@ -244,14 +244,26 @@ export const TRASH_ENTITY_TYPES: TrashEntityType[] = [
     key: 'partyMembers',
     heading: 'Party Members',
     scope: 'campaign',
-    load: async (campaignId) =>
-      (await partyRepository.getDeletedMembers(campaignId!)).map((m) => ({
+    load: async (campaignId) => {
+      const members = await partyRepository.getDeletedMembers(campaignId!);
+      const { labels, total } = await partyRepository.getPartyLabels(campaignId!);
+      return members.map((m) => {
+        const party = labels.get(m.partyId);
+        const kind = m.linkedCharacterId ? 'Linked character' : 'Party seat';
+        // Name the party when it is needed to tell seats apart, and always when the
+        // party is itself removed: restoring that seat leaves it in a party nobody sees.
+        const where = party && (total > 1 || party.removed)
+          ? ` · ${party.name}${party.removed ? ' (removed party)' : ''}`
+          : '';
+        return {
         id: m.id,
         title: m.name ?? 'Unnamed member',
-        detail: m.linkedCharacterId ? 'Linked character' : 'Party seat',
+        detail: `${kind}${where}`,
         deletedAt: m.deletedAt,
         restore: () => partyRepository.restorePartyMember(m.id),
-      })),
+        };
+      });
+    },
   },
   {
     key: 'ledgerEntries',

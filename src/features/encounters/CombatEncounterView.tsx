@@ -167,23 +167,12 @@ export function CombatEncounterView({ encounter: initialEncounter, onClose }: Co
   };
 
   const handleNextRound = async () => {
-    const newRound = currentRound + 1;
-    await saveCombat('advance the round', () => encounterRepository.update(encounter.id, {
-      combatData: { ...encounter.combatData!, currentRound: newRound, events },
-    }));
+    await saveCombat('advance the round', () => encounterRepository.advanceCombatRound(encounter.id));
   };
 
   const handleAddEvent = async (eventData: { type: string; description: string }): Promise<boolean> => {
-    const newEvent = {
-      id: generateId(),
-      round: currentRound,
-      ...eventData,
-      timestamp: nowISO(),
-    };
-    const updatedEvents = [...events, newEvent];
-    return saveCombat('add that event', () => encounterRepository.update(encounter.id, {
-      combatData: { currentRound, events: updatedEvents },
-    }));
+    const newEvent = { id: generateId(), ...eventData, timestamp: nowISO() };
+    return saveCombat('add that event', () => encounterRepository.addCombatEvent(encounter.id, newEvent));
   };
 
   // Tracks the latest in-flight participant update so flushAll() can wait for
@@ -198,9 +187,7 @@ export function CombatEncounterView({ encounter: initialEncounter, onClose }: Co
     const participant = participants.find((p) => p.id === participantId);
     if (!participant) return;
     const prevState = participant.instanceState;
-    const updatePromise = encounterRepository.updateParticipant(encounter.id, participantId, {
-      instanceState: { ...prevState, ...patch },
-    });
+    const updatePromise = encounterRepository.patchParticipantState(encounter.id, participantId, patch);
     inFlightParticipantUpdateRef.current = updatePromise
       .catch(() => undefined)
       .then(() => {

@@ -144,6 +144,81 @@ export async function update(id: string, patch: Partial<Encounter>): Promise<Enc
 }
 
 /**
+ * Advances the combat round, reading the stored round inside the write.
+ *
+ * @remarks
+ * The view used to compute `currentRound + 1` and `events` from what it last
+ * rendered and write the whole `combatData`, so a round advanced right after an
+ * event was added put the older event list back and the event disappeared.
+ */
+export async function advanceCombatRound(id: string): Promise<Encounter | undefined> {
+  return db.transaction('rw', db.encounters, async () => {
+    const existing = await db.encounters.get(id);
+    if (!existing || existing.deletedAt) return undefined;
+    const combat = existing.combatData ?? { currentRound: 1, events: [] };
+    const updated: Encounter = {
+      ...existing,
+      combatData: { ...combat, currentRound: combat.currentRound + 1 },
+      updatedAt: nowISO(),
+    };
+    await db.encounters.put(updated);
+    return updated;
+  });
+}
+
+/**
+ * Appends a combat event, stamping it with the stored round, inside the write.
+ *
+ * @returns The updated encounter, or `undefined` if it is gone.
+ */
+export async function addCombatEvent(
+  id: string,
+  event: { id: string; type: string; description: string; timestamp: string },
+): Promise<Encounter | undefined> {
+  return db.transaction('rw', db.encounters, async () => {
+    const existing = await db.encounters.get(id);
+    if (!existing || existing.deletedAt) return undefined;
+    const combat = existing.combatData ?? { currentRound: 1, events: [] };
+    const updated: Encounter = {
+      ...existing,
+      combatData: { ...combat, events: [...combat.events, { ...event, round: combat.currentRound }] },
+      updatedAt: nowISO(),
+    };
+    await db.encounters.put(updated);
+    return updated;
+  });
+}
+
+/**
+ * Merges a patch into one participant's `instanceState`, reading the stored state
+ * inside the write.
+ *
+ * @remarks
+ * `updateParticipant` replaces whole fields, so a caller that merged onto the state
+ * it last rendered discarded an edit that landed in between (an HP change followed
+ * quickly by a condition change reset the HP).
+ */
+export async function patchParticipantState(
+  encounterId: string,
+  participantId: string,
+  patch: Partial<EncounterParticipant['instanceState']>,
+): Promise<Encounter | undefined> {
+  return db.transaction('rw', db.encounters, async () => {
+    const existing = await db.encounters.get(encounterId);
+    if (!existing || existing.deletedAt) return undefined;
+    const updated: Encounter = {
+      ...existing,
+      participants: existing.participants.map((p) =>
+        p.id === participantId ? { ...p, instanceState: { ...p.instanceState, ...patch } } : p,
+      ),
+      updatedAt: nowISO(),
+    };
+    await db.encounters.put(updated);
+    return updated;
+  });
+}
+
+/**
  * Ends an encounter by setting its status to 'ended'. The encounter's active
  * segment (if any) is closed via {@link endActiveSegment}.
  *

@@ -174,7 +174,7 @@ async function convertPortraitsToBase64(contents: BundleContents): Promise<Bundl
  * the data-URL prefix dance. Encoded in chunks so a multi-megabyte image does
  * not spread into one giant `String.fromCharCode` call.
  */
-async function blobToBase64(blob: Blob): Promise<string> {
+export async function blobToBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const CHUNK = 0x8000;
   let binary = '';
