@@ -95,4 +95,41 @@ describe('NoteEditorScreen moving between notes', () => {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
     expect(screen.getByDisplayValue('Alpha typing')).toBeTruthy();
   });
+
+  it('keeps unsaved typing when the active campaign id changes under the open note', async () => {
+    const original = stable.campaign;
+    const view = (
+      <MemoryRouter initialEntries={['/note/a/edit']}>
+        <Routes><Route path="/note/:id/edit" element={<NoteEditorScreen />} /></Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(view);
+    fireEvent.change(await screen.findByDisplayValue('Alpha'), { target: { value: 'Alpha typing' } });
+    stable.campaign = { ...original, activeCampaign: { id: 'c2', system: 'classic-fantasy' } };
+    rerender(<MemoryRouter initialEntries={['/note/a/edit']}><Routes><Route path="/note/:id/edit" element={<NoteEditorScreen />} /></Routes></MemoryRouter>);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(screen.getByDisplayValue('Alpha typing')).toBeTruthy();
+    stable.campaign = original;
+  });
+
+  it('shows note A again when the user returns to it before note B has finished loading', async () => {
+    function Hop() {
+      const navigate = useNavigate();
+      return (<>
+        <button onClick={() => navigate('/note/b/edit')}>to b</button>
+        <button onClick={() => navigate('/note/a/edit')}>to a</button>
+      </>);
+    }
+    render(
+      <MemoryRouter initialEntries={['/note/a/edit']}>
+        <Hop />
+        <Routes><Route path="/note/:id/edit" element={<NoteEditorScreen />} /></Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByDisplayValue('Alpha');
+    // Two separate renders with no awaiting between them: B's read is still in flight.
+    fireEvent.click(screen.getByText('to b'));
+    fireEvent.click(screen.getByText('to a'));
+    expect(await screen.findByDisplayValue('Alpha')).toBeTruthy();
+  });
 });

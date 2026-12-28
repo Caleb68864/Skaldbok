@@ -10,7 +10,7 @@ import type { SystemDefinition } from '../../types/system';
 import { getById as getCharacterById } from '../../storage/repositories/characterRepository';
 import { getCampaignById } from '../../storage/repositories/campaignRepository';
 import { getSessionById, getSessionsByCampaign } from '../../storage/repositories/sessionRepository';
-import { getNoteById, getNotesBySession, getNotesByCampaign } from '../../storage/repositories/noteRepository';
+import { getNoteById, getNotesBySession, getNotesByCampaign, getNotesForRedaction } from '../../storage/repositories/noteRepository';
 import { getAllLinks, getAllLinksFrom, getAllLinksTo } from '../../storage/repositories/entityLinkRepository';
 import type { EntityLink } from '../../types/entityLink';
 import { getPartyByCampaign, getPartyMembers, listPartiesByCampaign } from '../../storage/repositories/partyRepository';
@@ -306,7 +306,7 @@ export async function collectCharacterBundle(characterId: string): Promise<Colle
       );
     }
     const campaignIds = new Set(notes.map((note) => note.campaignId));
-    const campaignNotes = await Promise.all([...campaignIds].map((id) => getNotesByCampaign(id, { includeDeleted: true })));
+    const campaignNotes = await Promise.all([...campaignIds].map((id) => getNotesForRedaction(id)));
     const allCampaignNotes = campaignNotes.flat();
     setExtraPrivateNotes(
       closed.contents,
@@ -439,7 +439,7 @@ export async function collectSessionBundle(sessionId: string): Promise<Collector
         + `they would have been rejected on import. Missing: ${closed.missingEndpoints.join(', ')}`,
       );
     }
-    const campaignNotes = await getNotesByCampaign(session.campaignId, { includeDeleted: true });
+    const campaignNotes = await getNotesForRedaction(session.campaignId);
     setExtraPrivateNotes(
       closed.contents,
       campaignNotes.filter((note) => note.visibility === 'private').map(({ id, title }) => ({ id, title })),
@@ -616,6 +616,15 @@ export async function collectCampaignBundle(campaignId: string): Promise<Collect
         + `they would have been rejected on import. Missing: ${closed.missingEndpoints.join(', ')}`,
       );
     }
+    // Private notes the bundle does not carry (in Trash, or failing validation)
+    // can still be linked from a kept note, or own rows that were collected.
+    const keptNoteIds = new Set(notes.map((note) => note.id));
+    const redactionNotes = await getNotesForRedaction(campaignId);
+    setExtraPrivateNotes(
+      closed.contents,
+      redactionNotes.filter((note) => note.visibility === 'private' && !keptNoteIds.has(note.id)).map(({ id, title }) => ({ id, title })),
+      redactionNotes.filter((note) => note.visibility !== 'private' && note.deletedAt === undefined).map(({ title }) => ({ title })),
+    );
     return { success: true, contents: closed.contents };
   } catch (err) {
     console.error('[collectors] collectCampaignBundle error', err);

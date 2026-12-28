@@ -161,7 +161,13 @@ export default function NoteEditorScreen() {
 
     // Only for a different note. This effect also re-runs when the campaign context
     // changes, and that must not unmount the editor someone is typing in.
-    if (loadedIdRef.current !== id) setLoading(true);
+    // An already-loaded note is never re-read when the effect re-runs for another
+    // reason (campaign switch, hydration): that would overwrite unsaved typing.
+    if (loadedIdRef.current === id) return;
+    // Nothing is loaded while this read is in flight, so returning to the previous
+    // id before it finishes must read again rather than skip.
+    loadedIdRef.current = undefined;
+    setLoading(true);
     getNoteById(id).then(loaded => {
       if (!mounted) return;
       loadedIdRef.current = id;
@@ -198,7 +204,9 @@ export default function NoteEditorScreen() {
       setSaving(true);
       try {
         await updateNote(note.id, pending);
-        pendingUpdatesRef.current = {};
+        // Only clear what was saved: an edit made during the write replaced the
+        // object and is still owed a save.
+        if (pendingUpdatesRef.current === pending) pendingUpdatesRef.current = {};
       } catch (e) {
         // Surface the failure — otherwise "Saving…" clears and the user believes
         // the edit persisted. pendingUpdatesRef is kept, so the next edit retries.
@@ -229,7 +237,7 @@ export default function NoteEditorScreen() {
       if (currentNote && pending && Object.keys(pending).length > 0) {
         try {
           await updateNote(currentNote.id, pending);
-          pendingUpdatesRef.current = {};
+          if (pendingUpdatesRef.current === pending) pendingUpdatesRef.current = {};
         } catch (e) {
           console.error('NoteEditorScreen: flush failed', e);
           showToast('Could not save note before leaving — your latest changes are not saved.', 'error');

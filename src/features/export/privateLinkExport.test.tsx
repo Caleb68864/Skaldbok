@@ -32,6 +32,7 @@ vi.mock('../../context/AppStateContext', () => ({
 vi.mock('../../storage/repositories/noteRepository', () => ({
   getNoteById: vi.fn(async (id: string) => notes.find((n) => n.id === id)),
   getNotesByCampaign: vi.fn(async () => notes),
+  getNotesForRedaction: vi.fn(async () => notes),
   getNotesBySession: vi.fn(async () => []),
 }));
 vi.mock('../../storage/repositories/entityLinkRepository', () => ({ getLinksFrom: vi.fn(async () => []) }));

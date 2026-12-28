@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../storage/db/client';
 import { createBlankCharacter } from '../../features/characters/characterMappers';
 import { BUNDLED_SYSTEMS } from '../../systems/registry';
-import { collectCharacterBundle, collectSessionBundle } from './collectors';
+import { collectCampaignBundle, collectCharacterBundle, collectSessionBundle } from './collectors';
 import { serializeBundle } from './bundleSerializer';
 import { PRIVATE_LINK_TEXT } from './redactPrivateLinks';
 
@@ -89,5 +89,37 @@ describe('private links in partial bundles', () => {
       expect(json).not.toContain(TITLE);
       expect(json).not.toContain('"id": "P"');
     }
+  });
+
+  it('test_06_a_private_note_that_fails_validation_is_still_a_redaction_target', async () => {
+    // A damaged field makes the record fail baseNoteSchema; it must fail closed.
+    await db.notes.update('P', { createdAt: 12345 } as never);
+    for (const scope of ['session', 'character'] as const) {
+      const json = await getSerialized(scope);
+      expect(json).not.toContain(TITLE);
+      expect(json).toContain(PRIVATE_LINK_TEXT);
+    }
+  });
+
+  it('test_07_campaign_export_redacts_links_to_trashed_and_damaged_private_notes', async () => {
+    for (const change of [{ deletedAt: '2026-02-01T00:00:00.000Z' }, { createdAt: 12345 }]) {
+      await db.notes.update('P', change as never);
+      const result = await collectCampaignBundle(CAMPAIGN_ID);
+      if (!result.success) throw new Error(result.error);
+      const json = await serializeBundle('campaign', result.contents, { includePrivate: false });
+      expect(json).not.toContain(TITLE);
+      expect(json).not.toContain('"id": "P"');
+      expect(json).toContain(PRIVATE_LINK_TEXT);
+    }
+  });
+
+  it('test_08_character_export_with_a_damaged_linked_note_drops_its_photo_instead_of_failing', async () => {
+    const stamp = { schemaVersion: 1, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
+    await db.notes.update('P', { createdAt: 12345 } as never);
+    await db.entityLinks.add({ id: 'link-p-char', fromEntityId: 'P', fromEntityType: 'note', toEntityId: 'char-1', toEntityType: 'character', relationshipType: 'introduced_in', ...stamp } as never);
+    await db.attachments.add({ id: 'att-p', noteId: 'P', campaignId: CAMPAIGN_ID, sizeBytes: 1, filename: 'x.png', mimeType: 'image/png', blob: new Blob(['x']), ...stamp } as never);
+    const json = await getSerialized('character');
+    expect(json).not.toContain('att-p');
+    expect(json).not.toContain('"id": "P"');
   });
 });
