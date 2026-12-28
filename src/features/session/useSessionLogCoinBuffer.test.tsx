@@ -64,4 +64,17 @@ describe('useSessionLog coin buffer', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
     expect(titles()[titles().length - 1]).toMatch(/Eira: .*-6g/);
   });
+
+  it('test_04_failed_write_for_one_character_survives_another_characters_buffer', async () => {
+    const saved: string[] = [];
+    createSessionLogNote.mockRejectedValueOnce(new Error('disk full'));
+    createSessionLogNote.mockImplementation(async (note: { title: string }) => { saved.push(note.title); return { id: 'n' }; });
+    const { result } = renderHook(() => useSessionLog());
+    act(() => { result.current.logCoinChange('Eira', 'gold', -5); });
+    // Jace's change flushes Eira's batch; that write fails while Jace is buffered.
+    await act(async () => { result.current.logCoinChange('Jace', 'gold', 20); await vi.advanceTimersByTimeAsync(0); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(saved.some(t => t.includes('Eira') && t.includes('-5g'))).toBe(true);
+    expect(saved.some(t => t.includes('Jace') && t.includes('+20'))).toBe(true);
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PRIVATE_LINK_TEXT, privateLinkTargets, redactPrivateLinks } from './redactPrivateLinks';
+import { PRIVATE_LINK_TEXT, privateLinkTargets, redactNotesForShare, redactPrivateLinks } from './redactPrivateLinks';
 
 const doc = (...inline: unknown[]) => ({ type: 'doc', content: [{ type: 'paragraph', content: inline }] });
 
@@ -41,5 +41,25 @@ describe('redactPrivateLinks (S25)', () => {
   it('passes non-documents through', () => {
     expect(redactPrivateLinks(null, targets)).toBeNull();
     expect(redactPrivateLinks('text', targets)).toBe('text');
+  });
+});
+
+describe('redactNotesForShare and deleted notes', () => {
+  const linking = { id: 'k', body: doc({ type: 'wikiLink', attrs: { id: 'unresolved', label: 'Secret Lair' } }) };
+
+  it('redacts a link to a deleted private note', () => {
+    const [out] = redactNotesForShare([linking], [
+      { id: 'p1', title: 'Secret Lair', visibility: 'private', deletedAt: '2026-01-01T00:00:00.000Z' },
+    ]);
+    expect(JSON.stringify(out)).toContain(PRIVATE_LINK_TEXT);
+    expect(JSON.stringify(out)).not.toContain('Secret Lair');
+  });
+
+  it('does not let a deleted shared note of the same title block the redaction', () => {
+    const [out] = redactNotesForShare([linking], [
+      { id: 'p1', title: 'Secret Lair', visibility: 'private' },
+      { id: 's1', title: 'Secret Lair', deletedAt: '2026-01-01T00:00:00.000Z' },
+    ]);
+    expect(JSON.stringify(out)).not.toContain('Secret Lair');
   });
 });

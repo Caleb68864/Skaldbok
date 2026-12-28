@@ -187,7 +187,7 @@ export default function NoteEditorScreen() {
     });
     return () => { mounted = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeCampaign, id, isHydrated]);
+  }, [campaignId, id, isHydrated]);
 
   const scheduleAutosave = useCallback(() => {
     if (!note) return;
